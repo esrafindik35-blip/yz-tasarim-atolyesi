@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="YZ_TASARIM_ATOLYESI_V3" version="1.0"
+  xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.imsglobal.org/xsd/imsmd_rootv1p2p1 imsmd_rootv1p2p1.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="ORG-1">
+    <organization identifier="ORG-1">
+      <title>Grafik Tasarımda Yapay Zekâ Kullanımı</title>
+      <item identifier="ITEM-1" identifierref="RES-1" isvisible="true">
+        <title>Grafik Tasarımda Yapay Zekâ Kullanımı</title>
+        <adlcp:masteryscore>60</adlcp:masteryscore>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES-1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+      <file href="index.html"/>
+      <file href="sesler/giris_rehber.mp3"/>
+      <file href="sesler/s1_act.mp3"/>
+      <file href="sesler/s1_ai.mp3"/>
+      <file href="sesler/s1_ps.mp3"/>
+      <file href="sesler/s1_welcome.mp3"/>
+      <file href="sesler/s2_bg.mp3"/>
+      <file href="sesler/s2_done.mp3"/>
+      <file href="sesler/s2_expand.mp3"/>
+      <file href="sesler/s2_fill.mp3"/>
+      <file href="sesler/s2_next1.mp3"/>
+      <file href="sesler/s2_next2.mp3"/>
+      <file href="sesler/s2_portrait.mp3"/>
+      <file href="sesler/s2_remove.mp3"/>
+      <file href="sesler/s2_remove_one.mp3"/>
+      <file href="sesler/s2_resume1.mp3"/>
+      <file href="sesler/s2_resume2.mp3"/>
+      <file href="sesler/s2_resume3.mp3"/>
+      <file href="sesler/s2_revisit.mp3"/>
+      <file href="sesler/s2_welcome.mp3"/>
+      <file href="sesler/s3_done.mp3"/>
+      <file href="sesler/s3_gen_miss.mp3"/>
+      <file href="sesler/s3_gen_ok.mp3"/>
+      <file href="sesler/s3_pick.mp3"/>
+      <file href="sesler/s3_revisit.mp3"/>
+      <file href="sesler/s3_welcome.mp3"/>
+      <file href="sesler/s4_intro.mp3"/>
+      <file href="sesler/s4_over.mp3"/>
+      <file href="sesler/s5_intro.mp3"/>
+      <file href="sesler/s6_full.mp3"/>
+      <file href="sesler/s6_low.mp3"/>
+      <file href="sesler/s6_pass.mp3"/>
+      <file href="sesler/s6_wait.mp3"/>
+    </resource>
+  </resources>
+</manifest>

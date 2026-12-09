@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafik Tasarımda Yapay Zekâ Kullanımı</title>
+<style>
+:root{
+  --ink:#1c1d3a; --ink2:#4a4c74; --paper:#fffaf2; --bg1:#2b2f6b; --bg2:#5b3fa8;
+  --ps:#2f8fff; --psd:#0b4fa8; --ai:#ff8a1f; --aid:#b85300; --ok:#1fbf6a; --bad:#ef4444;
+  --pur:#7b5cff; --yel:#ffd43b; --pink:#ff5fa2; --teal:#15c3b0;
+  --mx:0; --my:0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#14163a;font-family:"Segoe UI","Nunito","Trebuchet MS",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+button{font-family:inherit;cursor:pointer;border:none}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:clip;
+  background:linear-gradient(160deg,#2c2f72 0%,#4b3a9c 55%,#7a4bb4 100%);perspective:1800px}
+/* ---------- 2.5D atölye katmanları ---------- */
+.layer{position:absolute;inset:-60px;pointer-events:none;transition:transform .25s ease-out}
+#lyWall{transform:translate(calc(var(--mx)*-12px),calc(var(--my)*-8px))}
+#lyMid{transform:translate(calc(var(--mx)*-26px),calc(var(--my)*-14px))}
+#lyFront{transform:translate(calc(var(--mx)*-48px),calc(var(--my)*-24px))}
+.floatp{position:absolute;border-radius:50%;opacity:.35;animation:floaty 9s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-30px)}}
+/* ---------- HUD ---------- */
+#hud{position:absolute;left:24px;right:24px;top:16px;height:78px;z-index:50;display:flex;align-items:center;gap:22px;
+  padding:0 22px;border-radius:24px;background:rgba(255,255,255,.93);box-shadow:0 10px 0 rgba(20,20,60,.25),0 20px 40px rgba(0,0,0,.25)}
+.brand{display:flex;align-items:center;gap:12px;font-weight:900;font-size:24px;white-space:nowrap}
+.brand .logo{width:50px;height:50px;border-radius:14px;background:conic-gradient(var(--ps),var(--pur),var(--ai),var(--ps));display:grid;place-items:center;color:#fff;font-size:26px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+#steps{display:flex;align-items:center;gap:8px;flex:1;position:relative}
+#progWrap{position:absolute;left:10px;right:10px;top:50%;height:10px;margin-top:-5px;background:#e6e4f5;border-radius:6px;z-index:0}
+#progFill{height:100%;width:0;background:linear-gradient(90deg,var(--ps),var(--pur),var(--ai));border-radius:6px;transition:width .6s}
+.step{position:relative;z-index:1;flex:1;display:flex;justify-content:center}
+.step button{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:16px;background:#fff;border:3px solid #dcd8f2;font-weight:800;font-size:16px;color:var(--ink2);transition:.2s;white-space:nowrap}
+.step button .n{width:28px;height:28px;border-radius:50%;background:#ece9fb;display:grid;place-items:center;font-size:15px}
+.step button:hover{transform:translateY(-3px)}
+.step.active button{border-color:var(--pur);color:var(--ink);box-shadow:0 5px 0 #5a3fd6}
+.step.active button .n{background:var(--pur);color:#fff}
+.step.done button .n{background:var(--ok);color:#fff}
+.hudBox{display:flex;flex-direction:column;align-items:center;padding:4px 14px;border-radius:14px;background:#f3f1ff;min-width:110px}
+.hudBox b{font-size:24px;line-height:1.1}.hudBox small{font-size:13px;font-weight:700;color:var(--ink2)}
+.iconBtn{width:50px;height:50px;border-radius:14px;background:#f3f1ff;font-size:24px;box-shadow:0 4px 0 #cfc9ee;transition:.15s}
+.iconBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #cfc9ee}
+.iconBtn.off{opacity:.45}
+/* ---------- Sahneler ---------- */
+#scenes{position:absolute;inset:0;perspective:1800px;pointer-events:none}
+.scene{position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;perspective:1800px;pointer-events:none}
+.scene>*{pointer-events:auto}
+.scene.active{display:block;animation:sceneIn .8s cubic-bezier(.2,.8,.2,1)}
+@keyframes sceneIn{from{opacity:0;transform:translateZ(-500px) rotateY(18deg)}to{opacity:1;transform:none}}
+.panel{position:absolute;left:440px;right:36px;top:116px;bottom:34px;
+  transform:rotateY(calc(var(--mx)*1.6deg)) rotateX(calc(var(--my)*-1.2deg));transition:transform .3s ease-out}
+.card{background:var(--paper);border-radius:26px;box-shadow:0 12px 0 rgba(30,20,80,.28),0 26px 50px rgba(0,0,0,.25);position:relative}
+.sceneTitle{display:flex;align-items:center;gap:14px;font-size:38px;font-weight:900;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.25);margin-bottom:14px}
+.sceneTitle .tag{font-size:16px;padding:6px 14px;border-radius:30px;background:rgba(255,255,255,.2);text-shadow:none}
+.lead{font-size:20px;line-height:1.45;color:var(--ink2)}
+.btn{padding:14px 26px;border-radius:18px;font-size:20px;font-weight:900;color:#fff;background:var(--pur);box-shadow:0 6px 0 #4b30c4;transition:.15s;display:inline-flex;align-items:center;gap:10px}
+.btn:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #4b30c4}
+.btn.ps{background:var(--ps);box-shadow:0 6px 0 var(--psd)}.btn.ai{background:var(--ai);box-shadow:0 6px 0 var(--aid)}
+.btn.ok{background:var(--ok);box-shadow:0 6px 0 #11894a}.btn.ghost{background:#fff;color:var(--ink);box-shadow:0 6px 0 #cfc9ee}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.navBtns{position:absolute;right:36px;top:118px;display:flex;gap:12px;z-index:30}
+.navBtns .btn{padding:10px 20px;font-size:18px}
+.pulse{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 6px 0 #11894a,0 0 0 0 rgba(31,191,106,.6)}50%{box-shadow:0 6px 0 #11894a,0 0 0 16px rgba(31,191,106,0)}}
+.tilt{transition:transform .2s ease-out,box-shadow .2s;will-change:transform}
+/* ---------- Yönerge paneli (figürsüz, okunaklı) ---------- */
+#guide{position:absolute;left:24px;top:118px;width:392px;bottom:34px;z-index:40;pointer-events:none}
+#bubble{position:relative;max-height:100%;overflow:auto;padding:26px 28px 28px;border-radius:22px;background:#fff;color:#14213d;
+  font-size:23px;line-height:1.55;font-weight:500;pointer-events:auto;border-left:8px solid var(--pur);box-shadow:0 8px 0 rgba(30,20,80,.22),0 18px 36px rgba(0,0,0,.22);animation:popIn .4s}
+#bubble .who{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--pur);font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+#bubble .who:before{content:"";width:12px;height:12px;border-radius:3px;background:var(--pur)}
+#bubbleTxt b{color:#0b1640;font-weight:800}
+.whoRow{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.whoRow .who{margin-bottom:0!important}
+.ttsBtn{margin-left:auto;flex:none;padding:5px 10px;border-radius:6px;border:1px solid #D7DDD9;background:#F3F1ED;color:#456170;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;transition:border-color .15s}
+.ttsBtn:hover{border-color:#456170}
+.ttsBtn:focus-visible,#btnTts:focus-visible{outline:3px solid #456170;outline-offset:2px}
+.ttsBtn.on{background:#456170;color:#fff;border-color:#456170}
+.ttsBtn[disabled]{opacity:.5;cursor:not-allowed}
+@keyframes popIn{from{opacity:0;transform:scale(.85) translateY(20px)}to{opacity:1;transform:none}}
+/* ---------- Geri bildirim ---------- */
+#toast{position:absolute;pointer-events:none;left:50%;top:110px;transform:translateX(-50%) translateY(-200px);z-index:90;min-width:520px;max-width:1000px;padding:20px 28px 20px 84px;border-radius:22px;
+  background:#fff;font-size:21px;font-weight:700;line-height:1.4;box-shadow:0 10px 0 rgba(0,0,0,.2),0 24px 50px rgba(0,0,0,.3);transition:transform .45s cubic-bezier(.2,1.4,.4,1)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast .ic{position:absolute;left:18px;top:50%;margin-top:-26px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:28px;color:#fff}
+#toast.good .ic{background:var(--ok)}#toast.bad .ic{background:var(--bad)}#toast.info .ic{background:var(--pur)}
+#toast.good{border-bottom:6px solid var(--ok)}#toast.bad{border-bottom:6px solid var(--bad)}#toast.info{border-bottom:6px solid var(--pur)}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+.xpPop{position:absolute;z-index:95;font-size:34px;font-weight:900;color:var(--ok);text-shadow:0 3px 0 #fff,0 0 12px #fff;pointer-events:none;animation:xpUp 1.2s forwards}
+@keyframes xpUp{from{opacity:1;transform:translateY(0) scale(.6)}30%{transform:translateY(-20px) scale(1.2)}to{opacity:0;transform:translateY(-110px) scale(1)}}
+#confetti{position:absolute;inset:0;pointer-events:none;z-index:99;overflow:hidden}
+.cf{position:absolute;top:-20px;width:14px;height:20px;border-radius:3px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(1150px) rotate(720deg)}}
+/* ---------- Modal ---------- */
+#modal{position:absolute;inset:0;z-index:80;background:rgba(15,12,45,.6);display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+#modal.show{display:flex}
+#modalBox{width:1200px;max-height:960px;padding:30px;animation:popIn .4s}
+#modalBox h2{font-size:32px;margin-bottom:12px}
+</style>
+<style>
+/* ---------- Sahne 0: Giriş ---------- */
+/* ---------- Giriş: minimalist tasarım stüdyosu (ölçeklenen sahnenin dışında, duyarlı) ---------- */
+#intro{--bg:#F3F1ED;--card:#FAF9F6;--ink:#27333A;--mute:#5B676D;--line:#D7DDD9;--acc:#456170;--accd:#384F5C;
+  position:fixed;inset:0;z-index:1000;overflow-y:auto;background:var(--bg);color:var(--ink);user-select:text;-webkit-user-select:text;
+  font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+#intro[hidden]{display:none}
+#intro *{box-sizing:border-box}
+.mi-wrap{max-width:1280px;margin:0 auto;padding:40px 56px 56px;min-height:100%;display:flex;flex-direction:column}
+.mi-top{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+.mi-top i{width:12px;height:12px;background:var(--acc);display:inline-block}
+.mi-grid{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center;padding:56px 0 24px}
+.mi-kicker{font-size:14px;font-weight:600;color:var(--acc);letter-spacing:.08em;text-transform:uppercase;margin:0 0 20px}
+#intro h1{font-size:clamp(34px,4.4vw,60px);line-height:1.06;font-weight:700;letter-spacing:-.02em;margin:0 0 24px;color:var(--ink)}
+.mi-lead{font-size:clamp(17px,1.5vw,20px);line-height:1.55;color:var(--mute);margin:0 0 36px;max-width:34em}
+.mi-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.mi-btn,.mi-btn2,.mi-z button{font:inherit;cursor:pointer;border-radius:8px;transition:background .15s,color .15s,border-color .15s}
+.mi-btn{background:var(--acc);color:#fff;border:2px solid var(--acc);font-size:18px;font-weight:600;padding:14px 28px}
+.mi-btn:hover{background:var(--accd);border-color:var(--accd)}
+.mi-btn2{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:16px;font-weight:600;padding:13px 20px;display:inline-flex;gap:10px;align-items:center}
+.mi-btn2:hover{border-color:var(--ink)}
+.mi-btn2[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+.mi-btn2 svg{width:16px;height:16px;flex:none}
+.mi-btn:focus-visible,.mi-btn2:focus-visible,.mi-z button:focus-visible,.mi-goals summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.mi-audio{margin-top:14px;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);min-height:20px}
+.mi-audio .bar{flex:0 1 220px;height:3px;background:var(--line);position:relative}
+.mi-audio .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--acc)}
+.mi-audio[data-state="idle"] .bar,.mi-audio[data-state="error"] .bar{display:none}
+.mi-goals{margin-top:36px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:34em}
+.mi-goals summary{cursor:pointer;list-style:none;padding:16px 0;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.mi-goals summary::-webkit-details-marker{display:none}
+.mi-goals summary:after{content:"+";font-size:22px;font-weight:400;color:var(--acc)}
+.mi-goals[open] summary:after{content:"–"}
+.mi-goals ol{margin:0;padding:0 0 18px 20px;color:var(--mute);font-size:16px;line-height:1.6}
+.mi-goals li{margin:4px 0;padding-left:4px}
+.mi-note{margin:20px 0 0;font-size:13px;color:var(--mute)}
+.mi-fig{margin:0}
+.mi-zbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.mi-zbar span{font-size:14px;font-weight:600;color:var(--mute)}
+.mi-z{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--card)}
+.mi-z button{border:0;background:transparent;color:var(--ink);font-size:15px;font-weight:600;padding:8px 16px;min-width:52px}
+.mi-z button[aria-pressed="true"]{background:var(--acc);color:#fff}
+.mi-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mi-view{margin:0}
+.mi-box{position:relative;aspect-ratio:1/1;background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;touch-action:none;cursor:grab}
+.mi-box.drag{cursor:grabbing}
+.mi-box canvas,.mi-box svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mi-view figcaption{margin-top:10px;font-size:14px;line-height:1.4;color:var(--mute)}
+.mi-view figcaption b{display:block;color:var(--ink);font-size:15px}
+.mi-hint{margin:14px 0 0;font-size:14px;line-height:1.5;color:var(--mute);min-height:42px}
+@media (max-width:900px){
+  .mi-wrap{padding:24px 20px 40px}
+  .mi-grid{grid-template-columns:1fr;gap:40px;padding:32px 0 8px;align-items:start}
+  .mi-goals,.mi-lead{max-width:none}
+}
+@media (max-width:420px){.mi-pair{gap:10px}.mi-z button{padding:8px 12px;min-width:44px}.mi-btn{width:100%}.mi-btn2{width:100%;justify-content:center}}
+/* ---------- Sahne 1 ---------- */
+.desks{display:grid;grid-template-columns:1fr 1fr;gap:40px;height:470px}
+.desk{position:relative;cursor:pointer;display:flex;flex-direction:column;gap:10px;padding:16px 16px 14px;border-radius:12px;background:#FAF9F6;border:1px solid #D7DDD9;transition:border-color .15s}
+.desk:hover{border-color:#456170}
+.desk:focus-visible{outline:3px solid #456170;outline-offset:3px}
+.deskArt{position:relative;flex:1;min-height:0}
+.deskArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.deskFb{position:absolute;inset:0}
+.deskFb[hidden]{display:none}
+.deskFb svg{width:100%;height:100%;display:block}
+.desk .lbl{text-align:center;color:#27333A;font-weight:800;font-size:26px;line-height:1.2}
+.deskHint{text-align:center;color:#56636A;font-weight:600;font-size:16px}
+.desk.seen:after{content:"✓ Keşfedildi";position:absolute;right:14px;top:14px;z-index:2;background:#E8ECEA;color:#27333A;border:1px solid #D7DDD9;font-weight:700;padding:4px 10px;border-radius:6px;font-size:15px}
+.click-hint{animation:hint 1.6s infinite}
+@keyframes hint{0%,100%{opacity:.4}50%{opacity:1}}
+.infoRow{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:24px;margin-top:22px;height:330px}
+.infoCard{padding:22px 24px;font-size:19px;line-height:1.45;overflow:hidden}
+.infoCard h3{font-size:26px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.infoCard.locked{display:grid;place-items:center;text-align:center;color:#9a98b8;font-weight:800;background:rgba(255,255,255,.7);border:4px dashed #cfc9ee}
+.infoCard ul{padding-left:22px}.infoCard li{margin:4px 0}
+.zoomBox{padding:18px 22px}
+.pickAct{padding:16px 20px;display:flex;flex-direction:column;gap:10px;color:#27333A}
+.paHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.paHead h3{font-size:20px;font-weight:800;line-height:1.2}
+.paStep{flex:none;font-size:13px;font-weight:700;color:#56636A;border:1px solid #D7DDD9;border-radius:6px;padding:3px 8px;background:#F3F1ED}
+.paBody{display:grid;grid-template-columns:196px 1fr;gap:14px;align-items:center}
+.paImg{width:196px;height:118px;border:1px solid #D7DDD9;border-radius:6px;overflow:hidden;background:#FAF9F6}
+.paImg svg{width:100%;height:100%;display:block}
+.paQ{font-size:16.5px;font-weight:700;line-height:1.4}
+.paBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.paBtn{padding:11px 10px;border-radius:8px;background:#FAF9F6;border:1px solid #D7DDD9;font-size:16px;font-weight:700;color:#27333A;transition:border-color .15s,background .15s}
+.paBtn:hover{border-color:#456170}
+.paBtn:focus-visible,.paNext:focus-visible{outline:3px solid #456170;outline-offset:2px}
+.paBtn.ok{background:#E6EDE8;border-color:#56705F;color:#2F4A3B}
+.paBtns.locked .paBtn{pointer-events:none}
+.paFb{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;line-height:1.35}
+.paFb p{flex:1;padding:8px 12px;border-radius:8px}
+.paFb.hint p{background:#F4EEE3;color:#6B5330}
+.paFb.good p{background:#E6EDE8;color:#2F4A3B}
+.paNext{flex:none;padding:10px 16px;border-radius:8px;background:#456170;color:#fff;font-size:16px;font-weight:700}
+.paNext:hover{background:#384F5C}
+.paDone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.paDone>b{font-size:24px;color:#2F4A3B}
+.paDone p b{color:#27333A}
+.paDone p{font-size:15.5px;color:#56636A;line-height:1.45;max-width:30em}
+.zoomBox h3{font-size:22px;margin-bottom:8px}
+.zoomPair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.zoomPair .zp{text-align:center;font-weight:800;font-size:16px}
+.zoomPair canvas,.zoomPair svg{width:100%;height:170px;border-radius:16px;background:#fff;border:3px solid #ece8ff;image-rendering:pixelated;display:block;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--pur);height:30px}
+/* ---------- Sahne 2: Piksel tabanlı program lab ---------- */
+.lab{position:absolute;inset:60px 0 0 0;display:grid;grid-template-columns:120px 1fr 380px;gap:22px}
+.toolbar{padding:14px 10px;display:flex;flex-direction:column;gap:10px;background:#2a2c45;border-radius:26px;box-shadow:0 12px 0 rgba(0,0,0,.3)}
+.tool{width:100px;height:84px;border-radius:18px;background:#3a3d5e;color:#fff;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:.15s;position:relative}
+.tool small{font-size:11px;font-weight:700;line-height:1.1;text-align:center;opacity:.85}
+.tool:hover{background:#4c5080;transform:translateX(4px)}
+.tool.sel{background:var(--ps);box-shadow:0 0 0 4px #fff inset}
+.tool.need:after{content:"";position:absolute;inset:-5px;border-radius:22px;border:3px dashed var(--yel);animation:hint 1.2s infinite}
+.canvasWrap{background:#1e2036;border-radius:26px;box-shadow:0 12px 0 rgba(0,0,0,.3);position:relative;display:flex;flex-direction:column;overflow:hidden}
+.canvasBar{height:52px;display:flex;align-items:center;gap:12px;padding:0 20px;color:#cfd3ff;font-weight:700;font-size:16px;background:#26283f}
+.canvasBar .dot{width:12px;height:12px;border-radius:50%;background:#ff6b6b;box-shadow:20px 0 #ffd43b,40px 0 #2fd07a;margin-right:50px}
+.artboard{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
+  background:repeating-conic-gradient(#2a2c48 0 25%,#24263f 0 50%) 0 0/28px 28px}
+#photoFrame{position:relative;width:640px;height:560px;overflow:hidden;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.5);transition:width .5s}
+#photoFrame svg.photo{position:absolute;top:0;height:560px;width:1000px;display:block}
+#photoFrame.dragging{transition:none}
+.checker{position:absolute;top:0;bottom:0;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/24px 24px;opacity:.95;transition:opacity 1s}
+.checker.gen{background:linear-gradient(110deg,rgba(255,255,255,.2) 30%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.2) 70%) ,repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/24px 24px;background-size:300% 100%,24px 24px;animation:shim 1s linear infinite}
+@keyframes shim{from{background-position:100% 0,0 0}to{background-position:-100% 0,0 0}}
+.handle{position:absolute;top:50%;width:34px;height:110px;margin-top:-55px;border-radius:12px;background:#fff;border:4px solid var(--ps);cursor:ew-resize;z-index:5;display:none;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.handle:after{content:"⇔";position:absolute;inset:0;display:grid;place-items:center;color:var(--ps);font-weight:900;font-size:18px}
+#overlay{position:absolute;inset:0;z-index:3;touch-action:none}
+.ants{fill:rgba(47,143,255,.12);stroke:#fff;stroke-width:3;stroke-dasharray:10 8;animation:ants .6s linear infinite}
+@keyframes ants{to{stroke-dashoffset:-18}}
+.ctxBar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.45);animation:popIn .35s}
+.ctxBar.show{display:flex}
+.ctxBar input{width:330px;font-size:19px;padding:12px 14px;border-radius:14px;border:3px solid #e2defa;font-family:inherit;user-select:text;-webkit-user-select:text}
+.chip{padding:10px 14px;border-radius:14px;background:#f0edff;font-weight:800;font-size:16px;color:var(--ink);transition:.15s;white-space:nowrap}
+.chip:hover{background:#e0d9ff;transform:translateY(-2px)}
+.chip.on{background:var(--pur);color:#fff}
+.tasks{padding:20px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.tasks h3{font-size:24px}
+.task{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:#f3f1ff;font-size:17px;font-weight:700;line-height:1.35;border:3px solid transparent;transition:.3s}
+.task .st{flex:none;width:34px;height:34px;border-radius:50%;background:#dcd7f7;display:grid;place-items:center;font-weight:900}
+.task.cur{border-color:var(--ps);background:#eaf4ff;transform:scale(1.02)}
+.task.cur .st{background:var(--ps);color:#fff}
+.task.ok .st{background:var(--ok);color:#fff}
+.task.ok{opacity:.75}
+.feat{margin-top:auto;padding:16px;border-radius:18px;background:linear-gradient(135deg,#eaf4ff,#f3edff);font-size:16px;line-height:1.4}
+.feat b{display:block;font-size:19px;margin-bottom:4px;color:var(--psd)}
+.spark{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px #9fd0ff;pointer-events:none;animation:spark .9s forwards;z-index:7}
+@keyframes spark{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}
+.cmpWrap{position:relative;width:1000px;height:560px;margin:0 auto;border-radius:14px;overflow:hidden;background:#222}
+.cmpWrap .side{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#222}
+.cmpWrap .before{clip-path:inset(0 50% 0 0)}
+.cmpWrap .tagL,.cmpWrap .tagR{position:absolute;top:14px;padding:6px 14px;border-radius:12px;background:rgba(0,0,0,.6);color:#fff;font-weight:900;z-index:3}
+.cmpWrap .tagL{left:14px}.cmpWrap .tagR{right:14px}
+.cmpLine{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;left:50%;z-index:2;box-shadow:0 0 10px rgba(0,0,0,.5)}
+.cmpLine:after{content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:20px;padding:8px 10px;font-size:14px;font-weight:900;white-space:nowrap}
+</style>
+<style>
+/* ---------- Sahne 3: Vektörel tabanlı program ---------- */
+.ilab{position:absolute;inset:60px 0 0 0;display:grid;grid-template-columns:330px 1fr;gap:22px}
+.featList{display:flex;flex-direction:column;gap:14px}
+.fcard{padding:16px 18px;border-radius:22px;background:#fff;cursor:pointer;box-shadow:0 8px 0 rgba(30,20,80,.25);font-size:15px;line-height:1.4;border:3px solid transparent}
+.fcard>b{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--aid)}
+.fcard>b i{font-style:normal;width:40px;height:40px;border-radius:12px;background:#fff1e3;display:grid;place-items:center;font-size:22px;flex:none}
+.fcard p{display:none;margin-top:8px;color:var(--ink2)}
+.fcard.open{border-color:var(--ai)}.fcard.open p{display:block}
+.builder{padding:18px 24px;display:grid;grid-template-columns:1.05fr 1fr;grid-template-rows:auto auto minmax(0,1fr);gap:12px 24px;min-height:0}
+.builder .optRow .chip{padding:7px 11px;font-size:15px}
+.brief{grid-column:1/3;display:flex;gap:16px;align-items:center;padding:10px 16px;border-radius:18px;background:#fff4e8;font-size:17px;font-weight:700}
+.brief .bdg{font-size:36px}
+.opts{display:grid;gap:6px;align-content:start}
+.optRow b{display:block;font-size:15px;color:var(--ink2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.optRow .chips{display:flex;flex-wrap:wrap;gap:8px}
+.optRow .chip.on{background:var(--ai)}
+.promptBox{padding:16px 18px;border-radius:18px;background:#1f2140;color:#fff;font-size:20px;line-height:1.45;min-height:120px;position:relative}
+.promptBox small{display:block;color:#9fa3d6;font-weight:800;font-size:13px;margin-bottom:6px;letter-spacing:1px}
+.promptBox .w{color:var(--yel);font-weight:800}
+.qual{display:flex;gap:6px;margin-top:10px}
+.qual i{flex:1;height:10px;border-radius:5px;background:#3a3d66;transition:.3s}
+.qual i.on{background:linear-gradient(90deg,var(--ok),var(--yel))}
+.results{grid-column:1/3;display:grid;grid-template-columns:repeat(3,1fr) 1.3fr;gap:18px;min-height:0}
+.var{border-radius:22px;background:#fff;border:4px solid #ece8ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:.2s;overflow:hidden}
+.var svg{width:80%;height:auto;max-height:calc(100% - 30px);flex:1 1 0;min-height:0}
+.var .vl{font-weight:900;font-size:15px;color:var(--ink2);padding-bottom:6px}
+.var:hover{transform:translateY(-6px)}
+.var.pick{border-color:var(--ai);box-shadow:0 0 0 6px rgba(255,138,31,.25)}
+.var.pick:before{content:"✓ Seçildi";position:absolute;top:10px;right:10px;background:var(--ai);color:#fff;padding:4px 10px;border-radius:10px;font-weight:900;font-size:14px}
+.var.empty{cursor:default;color:#b8b4d6;font-weight:800;font-size:18px;text-align:center;border-style:dashed}
+.var.loading{background:linear-gradient(110deg,#f4f2ff 30%,#fff 50%,#f4f2ff 70%);background-size:300% 100%;animation:shim 1s linear infinite}
+.reason{padding:12px 14px;border-radius:22px;background:#fff;border:4px solid #ece8ff;display:flex;flex-direction:column;gap:5px;font-size:14px;overflow:auto;min-height:0}
+.reason h4{font-size:19px}
+.reason label{display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer;padding:3px 8px;border-radius:10px;background:#f7f5ff}
+.reason label input{width:20px;height:20px;accent-color:var(--ai)}
+.reason textarea{width:100%;height:44px;flex:none;font-family:inherit;font-size:16px;padding:8px;border-radius:12px;border:3px solid #e2defa;resize:none;user-select:text;-webkit-user-select:text}
+/* ---------- Sahne 4: oyun ---------- */
+.game{position:absolute;inset:60px 0 0 0}
+/* 2.5D grafik tasarım atölyesi sahnesi */
+.studioBg{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:34px;pointer-events:none;display:block;
+  box-shadow:0 6px 18px rgba(39,51,58,.12)}
+.studioBg .bobS{animation:floaty 6s ease-in-out infinite}
+.deck{z-index:2;position:absolute;left:0;right:0;top:0;height:300px;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-content:flex-start;padding:10px}
+.tcard{width:250px;height:132px;border-radius:22px;background:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:18px;font-weight:800;line-height:1.25;cursor:grab;
+  box-shadow:0 8px 0 #cfc9ee,0 16px 26px rgba(0,0,0,.2);touch-action:none;position:relative;transition:transform .2s,box-shadow .2s}
+.tcard .em{font-size:44px;flex:none}
+.tcard:hover{transform:translateY(-6px) rotate(-1deg)}
+.tcard.dragging{cursor:grabbing;z-index:60;transition:none;box-shadow:0 30px 40px rgba(0,0,0,.35);pointer-events:none}
+.tcard.picked{outline:5px solid var(--yel)}
+.tcard.ghost{visibility:hidden}
+.zones{position:absolute;left:30px;right:30px;bottom:74px;height:430px;display:grid;grid-template-columns:1fr 1fr;gap:44px;perspective:1400px;z-index:2}
+.zone{border-radius:30px;position:relative;transform:rotateX(10deg);transform-origin:50% 100%;padding:14px 16px 20px;display:grid;grid-template-columns:262px 1fr;grid-template-rows:72px minmax(0,1fr);gap:10px 14px;transition:transform .25s,filter .25s}
+.zone.ps{background:linear-gradient(165deg,#8fe0ff 0%,#3a9bff 45%,#1f5fd6 100%);box-shadow:inset 0 6px 0 rgba(255,255,255,.45),inset 0 -10px 0 rgba(0,0,0,.12),0 24px 0 #123f9c,0 50px 60px rgba(20,0,80,.4)}
+.zone.ai{background:linear-gradient(165deg,#ffe08a 0%,#ff9a2e 45%,#f0582a 100%);box-shadow:inset 0 6px 0 rgba(255,255,255,.45),inset 0 -10px 0 rgba(0,0,0,.12),0 24px 0 #a63a10,0 50px 60px rgba(20,0,80,.4)}
+.zone .plate{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.96);box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.zone .plate .mark{width:54px;height:54px;flex:none;border-radius:16px;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.zone.ps .plate .mark{background:linear-gradient(160deg,#5fb0ff,#1a64c8)}.zone.ai .plate .mark{background:linear-gradient(160deg,#ffb15c,#e06a00)}
+.zone .plate b{display:block;font-size:30px;font-weight:900;line-height:1.05;color:var(--ink)}
+.zone .plate small{display:block;font-size:15px;font-weight:700;color:var(--ink2)}
+.zone .station{position:relative;min-height:0}
+.zone .station svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 8px rgba(0,0,40,.3))}
+.zone .tray{border-radius:22px;background:rgba(255,255,255,.2);border:3px dashed rgba(255,255,255,.75);padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0;box-shadow:inset 0 8px 16px rgba(0,0,40,.18)}
+.zone .trayHint{color:#fff;font-weight:900;font-size:15px;text-align:center;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.zone.hover{transform:rotateX(4deg) translateY(-14px) scale(1.02);filter:brightness(1.08)}
+.zone .mini{background:rgba(255,255,255,.95);padding:7px 12px;border-radius:14px;font-size:15px;font-weight:800;display:flex;gap:6px;align-items:center;animation:popIn .4s;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.gameStats{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:16px;z-index:3}
+.gameStats div{background:rgba(255,255,255,.9);padding:10px 22px;border-radius:16px;font-weight:900;font-size:19px}
+/* ---------- Sahne 5: quiz ---------- */
+.quiz{position:absolute;left:120px;right:120px;top:60px;bottom:90px;padding:36px 46px;display:flex;flex-direction:column}
+.qHead{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.qHead .qn{font-weight:900;font-size:18px;color:#fff;background:var(--pur);padding:6px 16px;border-radius:14px}
+.qHead .qt{font-weight:800;font-size:16px;color:var(--ink2);background:#f0edff;padding:6px 14px;border-radius:14px}
+.qDots{margin-left:auto;display:flex;gap:8px}.qDots i{width:22px;height:22px;border-radius:50%;background:#e2defa}
+.qDots i.ok{background:var(--ok)}.qDots i.no{background:var(--bad)}.qDots i.cur{outline:4px solid var(--pur)}
+.qText{font-size:30px;font-weight:900;line-height:1.3;margin-bottom:22px}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ans button{padding:22px 24px;border-radius:20px;background:#fff;border:4px solid #e7e3fb;font-size:22px;font-weight:800;text-align:left;display:flex;gap:14px;align-items:center;transition:.15s;color:var(--ink)}
+.ans button:hover{border-color:var(--pur);transform:translateY(-3px)}
+.ans button .k{width:44px;height:44px;border-radius:12px;background:#f0edff;display:grid;place-items:center;flex:none}
+.ans button.right{border-color:var(--ok);background:#e9fbf1}.ans button.wrong{border-color:var(--bad);background:#fdecec}
+.ans.locked button{pointer-events:none}
+.match{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.mItem{border-radius:20px;border:4px solid #e7e3fb;background:#fff;padding:12px;text-align:center;cursor:pointer;transition:.15s}
+.mItem svg{width:100%;height:150px;border-radius:12px}
+.mItem.sel{border-color:var(--pur);transform:translateY(-6px)}
+.mItem .slot{margin-top:8px;padding:8px;border-radius:12px;background:#f3f1ff;font-weight:800;min-height:40px;font-size:17px}
+.mLabels{display:flex;gap:14px;justify-content:center;margin-top:22px}
+.mLabels .chip{font-size:19px;padding:14px 20px}
+.mLabels .chip.used{opacity:.35}
+.mItem.right{border-color:var(--ok)}.mItem.wrong{border-color:var(--bad)}
+.fillSent{font-size:28px;line-height:2.1;font-weight:700;padding:22px;border-radius:20px;background:#1f2140;color:#fff}
+.blank{display:inline-block;min-width:170px;padding:0 14px;border-bottom:4px dashed var(--yel);text-align:center;color:var(--yel);cursor:pointer;line-height:1.5}
+.blank.right{color:#7dffb4;border-color:#7dffb4}.blank.wrong{color:#ff9a9a;border-color:#ff9a9a}
+.qFeed{margin-top:auto;padding:16px 20px;border-radius:18px;font-size:20px;font-weight:700;line-height:1.4;display:none}
+.qFeed.show{display:block;animation:popIn .4s}
+.qFeed.good{background:#e9fbf1;border-left:8px solid var(--ok)}.qFeed.bad{background:#fdecec;border-left:8px solid var(--bad)}
+.qActions{display:flex;justify-content:flex-end;gap:14px;margin-top:16px}
+/* ---------- Sonuç ---------- */
+.result{position:absolute;left:470px;right:40px;top:130px;bottom:40px;padding:36px 44px;display:grid;grid-template-columns:420px 1fr;gap:40px}
+.ring{width:340px;height:340px;margin:0 auto;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .val{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .val b{font-size:96px;line-height:1;font-weight:900;display:block}
+.ring .val small{font-size:20px;font-weight:800;color:var(--ink2)}
+.badge{margin:20px auto 0;text-align:center;font-size:24px;font-weight:900;padding:14px;border-radius:20px;background:linear-gradient(90deg,#eaf4ff,#fff1e3)}
+.rList{display:grid;gap:10px;margin:12px 0 18px}
+.rList div{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:16px;background:#f7f5ff;font-size:18px;font-weight:700}
+.rList div i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.rList .ok i{background:var(--ok)}.rList .no i{background:var(--bad)}
+.rList div span{margin-left:auto;font-weight:900}
+.self{display:grid;gap:10px}
+.self .row{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+.self .row .em{display:flex;gap:6px;margin-left:auto}
+.self .row .em button{font-size:28px;width:52px;height:52px;border-radius:14px;background:#f3f1ff;transition:.15s}
+.self .row .em button.on{background:var(--yel);transform:scale(1.1)}
+</style>
+<style>
+/* ---------- Sade görünüm: yalnızca giriş ve Dijital Tasarım Atölyesi (#stage.calm) ---------- */
+#stage.calm{--ink:#27333A;--ink2:#56636A;--paper:#FAF9F6;--pur:#456170;--ps:#456170;--ai:#8C7B5E;--ok:#56705F;--bad:#9A5A52;perspective:none}
+/* Sade arka plan ve çerçeve: tüm sahnelerde */
+html,body{background:#F3F1ED}
+#stage{background:#F3F1ED}
+#stage .layer{display:none}
+#stage #hud{background:#FAF9F6;border:1px solid #D7DDD9;box-shadow:none}
+#stage .brand .logo{background:#456170;box-shadow:none;font-size:22px}
+#stage .brand small{color:#56636A!important}
+#stage #progWrap{background:#E4E7E4}
+#stage #progFill{background:#456170}
+#stage .step button{background:#FAF9F6;border:1px solid #D7DDD9;transition:border-color .15s}
+#stage .step button:hover{transform:none;border-color:#456170}
+#stage .step button .n{background:#E8ECEA}
+#stage .step.active button{border-color:#456170;box-shadow:none}
+#stage .step.active button .n{background:#456170;color:#fff}
+#stage .step.done button .n{background:#56705F;color:#fff}
+#stage .hudBox b{color:#27333A}
+#stage .hudBox small{color:#56636A}
+#stage .hudBox{background:#F3F1ED;border:1px solid #D7DDD9}
+#stage .iconBtn{background:#F3F1ED;border:1px solid #D7DDD9;box-shadow:none}
+#stage .iconBtn:active{transform:none;box-shadow:none}
+#stage #bubble{background:#FAF9F6;color:#27333A;border:1px solid #D7DDD9;border-left:6px solid #456170;box-shadow:none;animation:none}
+#stage #bubble .who{color:#456170}
+#stage #bubble .who:before{background:#456170}
+#stage #bubbleTxt b{color:#27333A}
+#stage #toast{background:#FAF9F6;border:1px solid #D7DDD9;border-bottom-width:4px;box-shadow:0 2px 8px rgba(39,51,58,.12)}
+#stage.calm .scene.active{animation:calmIn .3s ease-out}
+@keyframes calmIn{from{opacity:0}to{opacity:1}}
+#stage.calm .panel{transform:none;transition:none}
+#stage.calm .card{background:#FAF9F6;border:1px solid #D7DDD9;border-radius:12px;box-shadow:none}
+#stage .sceneTitle{color:#27333A;text-shadow:none;font-weight:800}
+#stage .sceneTitle .tag{background:#FAF9F6;border:1px solid #D7DDD9;color:#56636A;font-weight:600}
+#stage.calm .btn{background:#456170;box-shadow:none;border-radius:8px;transition:background .15s}
+#stage.calm .btn:hover{filter:none;transform:none;background:#384F5C}
+#stage.calm .btn:active{transform:none;box-shadow:none}
+#stage.calm .btn.ghost{background:#FAF9F6;color:#27333A;border:1px solid #D7DDD9}
+#stage.calm .btn.ghost:hover{background:#FAF9F6;border-color:#456170}
+#stage.calm .pulse{animation:none;outline:3px solid #456170;outline-offset:3px}
+#stage.calm .xpPop{color:#456170;text-shadow:none}
+#stage.calm .infoCard.locked{background:#FAF9F6;border:1px dashed #D7DDD9;color:#6B767C;font-weight:600}
+#stage.calm .zoomPair canvas,#stage.calm .zoomPair svg{background:#FAF9F6;border:1px solid #D7DDD9;border-radius:6px}
+#stage.calm .zoomPair .zp{font-weight:700}
+/* ---------- Test: ikinci hak mesajı ---------- */
+.qFeed.retry{background:#fff6e0;border-left:8px solid #d99a00}
+</style>
+<style>
+/* ---------- Uygulama pencereleri: Sahne 2 (piksel) ve Sahne 3 (vektörel) ---------- */
+.app{position:absolute;inset:60px 0 0 0;display:flex;flex-direction:column;background:#262C31;border-radius:14px;overflow:hidden;color:#E6EBEE;box-shadow:0 10px 30px rgba(39,51,58,.22)}
+.appBar{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 18px;background:#2B3237;border-bottom:1px solid #3A4248}
+.appLogo{display:grid;place-items:center}
+.appBar>b{font-size:22px;font-weight:700;padding-right:18px;border-right:1px solid #4A535A;line-height:30px}
+.appTab{display:flex;align-items:center;gap:18px;align-self:flex-end;height:46px;padding:0 18px;border-radius:8px 8px 0 0;background:#3E4E4A;font-size:16px;color:#E6EBEE}
+.appTab i{font-style:normal;opacity:.75}
+.appInfo,.appBtn{padding:9px 14px;border-radius:8px;background:#3A4248;color:#E6EBEE;font-size:15px;font-weight:700;border:1px solid #4A535A;transition:border-color .15s,background .15s}
+.appInfo{margin-left:auto}
+.appInfo:hover,.appBtn:hover{border-color:#7FC4A0}
+.appBtn[disabled]{opacity:.4;pointer-events:none}
+/* araç çubuğu */
+.app .pTools{background:#262C31;border-right:1px solid #3A4248;display:flex;flex-direction:column;padding:8px 0;gap:2px;overflow:hidden}
+.app .tool{width:100%;height:74px;border-radius:0;background:transparent;color:#E6EBEE;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:0;position:relative;transition:background .15s}
+.app .tool svg{width:30px;height:30px;flex:none}
+.app .tool small{font-size:10.5px;font-weight:600;line-height:1.1;opacity:.8;padding:0 4px;text-align:center}
+.app .tool:hover{background:#323A40;transform:none}
+.app .tool.sel{background:#5F8F78;box-shadow:none;color:#fff}
+.app .tool.sel small{opacity:1}
+.app .tool.need:after{inset:4px;border-radius:8px;border:3px dashed #FFD43B}
+/* --- Sahne 2 --- */
+.pBody{flex:1;min-height:0;display:grid;grid-template-columns:96px minmax(0,1fr) 300px}
+.pWork{display:flex;flex-direction:column;min-width:0;background:#1E2327}
+.app .artboard{flex:1;min-height:0;position:relative;overflow:hidden;background:#1E2327;display:flex;align-items:center;justify-content:center}
+.app #photoFrame{transition:width .5s,transform .15s;transform-origin:50% 50%;border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.app #photoFrame.dragging{transition:none}
+.pStatus{flex:none;height:46px;display:flex;align-items:center;gap:16px;padding:0 20px;border-top:1px solid #3A4248;background:#262C31;font-size:15px}
+.pStatus b{min-width:48px;font-size:17px}
+.pStatus input[type=range]{width:240px;height:22px;accent-color:#7FC4A0}
+#toolHint{margin-left:auto;color:#AEB8BE;font-weight:600}
+.pSide{background:#262C31;border-left:1px solid #3A4248;display:flex;flex-direction:column;min-height:0}
+.pSide h3{font-size:19px;font-weight:700;padding:14px 16px 10px}
+.lyr{display:flex;align-items:center;gap:12px;padding:8px 16px;font-size:15px;border-top:1px solid #323A40}
+.lyr svg{width:56px;height:40px;flex:none;border-radius:3px;display:block}
+.lyr.on{background:#4F7465}
+.pTasks{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;border-top:1px solid #3A4248;margin-top:8px}
+.pTasks h3{padding-left:4px}
+#psTaskList{display:grid;gap:7px}
+.pSide .task{background:#2F373C;color:#E6EBEE;font-size:14.5px;font-weight:600;padding:9px 10px;gap:10px;border:2px solid transparent;border-radius:10px}
+.pSide .task b{color:#fff}
+.pSide .task .st{width:28px;height:28px;background:#46505A;color:#E6EBEE;font-size:14px}
+.pSide .task.cur{border-color:#7FC4A0;background:#33403B;transform:none}
+.pSide .task.cur .st{background:#5F8F78;color:#fff}
+.pSide .task.ok .st{background:#56705F}
+.pSide .feat{margin-top:auto;background:#2F373C;color:#C9D2D7;font-size:13.5px;padding:12px 14px;border-radius:10px}
+.pSide .feat b{color:#A8DCC0;font-size:15px}
+.pSide #cmpBtn{width:100%}
+/* --- Sahne 3 --- */
+.vBody{flex:1;min-height:0;display:grid;grid-template-columns:84px minmax(0,1fr) 380px}
+.vCenter{display:flex;flex-direction:column;gap:12px;padding:14px 16px;background:#1E2327;min-width:0;min-height:0}
+.vBrief{flex:none;background:#2F373C;border-radius:8px;padding:9px 14px;font-size:15.5px;color:#DDE3E6;line-height:1.35}
+.vBrief b{color:#fff}
+.vCanvas{flex:1;min-height:0;position:relative;background:#FAF9F6;border-radius:4px}
+#vArt{position:absolute;left:24px;top:18px;width:calc(100% - 48px);height:calc(100% - 46px);overflow:visible}
+.vEmpty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#6B767C;font-size:19px;line-height:1.5;padding:20px}
+.vEmpty[hidden]{display:none}
+.vStatus{position:absolute;left:10px;bottom:8px;font-size:13px;font-weight:600;color:#56636A;background:rgba(243,241,237,.9);padding:3px 9px;border-radius:6px}
+.vThumbs{flex:none;height:150px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.vThumb{background:#FAF9F6;border-radius:6px;border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;color:#27333A;overflow:hidden;transition:border-color .15s}
+.vThumb svg{width:100%;flex:1 1 0;min-height:0;padding:6px 10px 0}
+.vThumb .vl{font-size:13px;font-weight:700;padding:2px 0 5px;color:#56636A}
+.vThumb:hover{border-color:#5A646B}
+.vThumb.pick{border-color:#7FC4A0}
+.vThumb.empty{cursor:default;background:transparent;border:2px dashed #4A535A;color:#7A868B;font-size:15px;font-weight:600}
+.vThumb.loading{background:linear-gradient(110deg,#2F373C 30%,#3E474D 50%,#2F373C 70%);background-size:300% 100%;animation:shim 1s linear infinite;color:#AEB8BE;border-color:transparent}
+.vPanel{background:#262C31;border-left:1px solid #3A4248;padding:16px 20px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.vPanel h3{font-size:27px;font-weight:700;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid #4A535A}
+.vLbl{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:700;margin-top:6px}
+.vLbl span{font-size:14px;font-weight:600;color:#AEB8BE}
+#vPrompt{width:100%;height:88px;flex:none;background:#262C31;border:1.5px solid #5A646B;border-radius:8px;color:#E6EBEE;font:inherit;font-size:17px;line-height:1.4;padding:10px 12px;resize:none;user-select:text;-webkit-user-select:text}
+#vPrompt::placeholder{color:#7A868B}
+#vPrompt:focus{outline:none;border-color:#7FC4A0}
+.vPanel .qual{margin-top:2px}
+.vPanel .qual i{background:#3A4248;height:8px}
+.vPanel .qual i.on{background:#7FC4A0}
+#promptTip{font-size:14px;line-height:1.35;color:#AEB8BE;min-height:38px}
+#promptTip b{color:#fff}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg button{padding:10px 6px;border-radius:8px;border:1.5px solid #5A646B;background:transparent;color:#E6EBEE;font-size:17px;font-weight:600;transition:background .15s,border-color .15s}
+.seg button:hover{border-color:#7FC4A0}
+.seg button.on{background:#7FC4A0;border-color:#7FC4A0;color:#1F2A33}
+#vDet{width:100%;height:22px;accent-color:#7FC4A0}
+.vTicks{display:flex;justify-content:space-between;font-size:12px;color:#8C979D;margin-top:-4px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{display:flex;padding:4px;gap:3px;border-radius:8px;border:2px solid #4A535A;background:#2F373C}
+.sw button span{width:18px;height:30px;border-radius:4px;display:block}
+.sw button.on{border-color:#7FC4A0}
+.vGen{margin-top:10px;padding:14px;border-radius:8px;background:#7FC4A0;color:#1F2A33;font-size:22px;font-weight:700;transition:background .15s}
+.vGen:hover{background:#90D0AE}
+.vRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.app button:focus-visible,.vThumb:focus-visible{outline:3px solid #7FC4A0;outline-offset:2px}
+.featGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vFb{height:220px;background:#FAF9F6;border:2px solid #7FC4A0;border-radius:8px;display:grid;place-items:center;padding:10px}
+.vFb svg{width:100%;height:100%}
+</style>
+</head>
+<body>
+<!-- GİRİŞ EKRANI: minimalist tasarım stüdyosu -->
+<section id="intro" aria-labelledby="miTitle">
+ <div class="mi-wrap">
+  <div class="mi-top"><i aria-hidden="true"></i>10. Sınıf · Grafik ve Fotoğraf · Tasarım Atölyesi</div>
+  <div class="mi-grid">
+   <div class="mi-left">
+    <p class="mi-kicker">E-içerik · 40 dakika</p>
+    <h1 id="miTitle">Grafik Tasarımda Yapay Zekâ Kullanımı</h1>
+    <p class="mi-lead">Piksel tabanlı ve vektörel tabanlı programlardaki yapay zekâ araçlarını görevlerle deneyecek, her tasarım işi için doğru programı seçeceksin.</p>
+    <div class="mi-actions">
+     <button class="mi-btn" id="resumeBtn" type="button" style="display:none">Kaldığın Yerden Devam Et</button>
+     <button class="mi-btn" id="startBtn" type="button">Atölyeye Başla</button>
+     <button class="mi-btn2" id="guideBtn" type="button" aria-pressed="false" aria-describedby="guideState"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="guideIco" d="M3 2.5v11l10-5.5z" fill="currentColor"/></svg><span id="guideLbl">Sesli rehber</span></button>
+    </div>
+    <div class="mi-audio" id="guideState" data-state="idle" aria-live="polite"><span class="bar"><i id="guideFill"></i></span><span id="guideTxt">Defne Hoca'nın anlatımı</span></div>
+    <audio id="narr" src="sesler/giris_rehber.mp3" preload="metadata"></audio>
+    <details class="mi-goals">
+     <summary>Öğrenme hedefleri</summary>
+     <ol>
+      <li>Piksel tabanlı ve vektörel grafik arasındaki farkı açıklarım.</li>
+      <li>Piksel tabanlı programın üretken yapay zekâ araçlarını doğru amaçla seçerim.</li>
+      <li>Vektörel tabanlı program için etkili bir metin istemi yazarım.</li>
+      <li>Yapay zekâ ile üretilen içeriği sorumlu ve şeffaf kullanırım.</li>
+     </ol>
+    </details>
+    <p class="mi-note">Kişisel veri toplanmaz; yalnızca test puanı ve tamamlanma durumu öğrenme platformuna (LMS) iletilir.</p>
+   </div>
+   <figure class="mi-fig">
+    <div class="mi-zbar"><span id="miZLbl">Aynı simge, iki yapı</span>
+     <div class="mi-z" role="group" aria-labelledby="miZLbl"><button type="button" data-z="1" aria-pressed="true">1×</button><button type="button" data-z="4" aria-pressed="false">4×</button><button type="button" data-z="8" aria-pressed="false">8×</button></div></div>
+    <div class="mi-pair">
+     <div class="mi-view"><div class="mi-box" id="pxBox"><canvas id="pxView" role="img" aria-label="Bisiklet simgesinin piksel örneği"></canvas></div>
+      <figcaption><b>Piksel</b>Piksel tabanlı program · renkli karelerden oluşur</figcaption></div>
+     <div class="mi-view"><div class="mi-box" id="vkBox"><svg id="vkView" role="img" aria-label="Bisiklet simgesinin vektör örneği" viewBox="0 0 240 240"></svg></div>
+      <figcaption><b>Vektör</b>Vektörel tabanlı program · noktalar ve eğrilerle tanımlanır</figcaption></div>
+    </div>
+    <p class="mi-hint" id="miHint">Büyüt; kareleri ve bağlantı noktalarını karşılaştır. Büyütünce görüntüyü sürükleyerek gezinebilirsin.</p>
+   </figure>
+  </div>
+ </div>
+</section>
+
+<div id="viewport"><div id="stage">
+
+<!-- 2.5D ATÖLYE ARKA PLANI: 3 paralaks katman -->
+<div class="layer" id="lyWall"><svg width="2040" height="1200" viewBox="0 0 2040 1200">
+  <defs><linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f8f"/><stop offset="1" stop-color="#55419f"/></linearGradient>
+  <linearGradient id="win" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#c5b3ff"/></linearGradient></defs>
+  <rect width="2040" height="1200" fill="url(#wl)"/>
+  <g opacity=".55"><rect x="1300" y="150" width="620" height="420" rx="18" fill="url(#win)"/>
+   <path d="M1300 360h620M1610 150v420" stroke="#3a3f8f" stroke-width="14"/>
+   <circle cx="1800" cy="240" r="46" fill="#fff6c9"/><path d="M1320 540 l120-120 90 80 110-150 130 130 150-100 v160z" fill="#7db7ff" opacity=".7"/></g>
+  <g opacity=".5"><rect x="520" y="200" width="200" height="260" rx="14" fill="#ff8a1f"/><circle cx="620" cy="300" r="60" fill="#ffd43b"/><rect x="560" y="390" width="120" height="20" rx="10" fill="#fff"/>
+   <rect x="760" y="240" width="180" height="220" rx="14" fill="#2f8fff"/><path d="M790 420 L850 290 L910 420Z" fill="#fff" opacity=".8"/>
+   <rect x="980" y="180" width="230" height="160" rx="14" fill="#ff5fa2"/><path d="M1000 300 C1050 200 1120 330 1190 220" stroke="#fff" stroke-width="10" fill="none"/></g>
+  <g opacity=".45"><rect x="480" y="560" width="760" height="20" rx="8" fill="#2a2e6a"/>
+   <rect x="510" y="500" width="40" height="60" rx="6" fill="#ffd43b"/><rect x="560" y="480" width="34" height="80" rx="6" fill="#15c3b0"/><rect x="604" y="510" width="44" height="50" rx="6" fill="#ff5fa2"/>
+   <circle cx="1120" cy="520" r="40" fill="#7b5cff"/><rect x="900" y="470" width="120" height="90" rx="10" fill="#fff" opacity=".7"/></g>
+  <g stroke="#2a2e6a" stroke-width="6" opacity=".5"><line x1="700" y1="0" x2="700" y2="90"/><line x1="1100" y1="0" x2="1100" y2="90"/></g>
+  <g opacity=".6"><path d="M650 90h100l-20 50h-60z" fill="#ffd43b"/><path d="M1050 90h100l-20 50h-60z" fill="#ffd43b"/></g>
+</svg></div>
+<div class="layer" id="lyMid"><svg width="2040" height="1200" viewBox="0 0 2040 1200">
+  <path d="M0 900 L2040 880 L2040 1200 L0 1200Z" fill="#2a2466" opacity=".7"/>
+  <path d="M0 900 L2040 880" stroke="#8c7dff" stroke-width="6" opacity=".5"/>
+  <g transform="translate(1860 640)" opacity=".75"><rect x="-40" y="140" width="80" height="110" rx="12" fill="#ff8a1f"/>
+   <path d="M0 150 C-80 60 -60 -20 0 -40 C60 -20 80 60 0 150Z" fill="#1fbf6a"/><path d="M0 150 C-20 40 30 0 50 -10" stroke="#11894a" stroke-width="6" fill="none"/></g>
+</svg></div>
+<div class="layer" id="lyFront">
+  <div class="floatp" style="left:300px;top:200px;width:30px;height:30px;background:#ffd43b"></div>
+  <div class="floatp" style="left:1500px;top:900px;width:46px;height:46px;background:#15c3b0;animation-delay:-3s"></div>
+  <div class="floatp" style="left:1100px;top:1000px;width:22px;height:22px;background:#ff5fa2;animation-delay:-5s"></div>
+  <div class="floatp" style="left:1950px;top:400px;width:36px;height:36px;background:#2f8fff;animation-delay:-2s"></div>
+</div>
+
+<!-- HUD -->
+<header id="hud">
+  <div class="brand"><div class="logo">✦</div><div style="font-size:18px;line-height:1.1;white-space:normal;width:230px">Grafik Tasarımda Yapay Zekâ Kullanımı<br><small style="font-size:14px;color:#6b6d95;font-weight:700">10. Sınıf · Grafik ve Fotoğraf</small></div></div>
+  <nav id="steps"><div id="progWrap"><div id="progFill"></div></div></nav>
+  <div class="hudBox"><b id="xpVal">0</b><small>⭐ Puan (XP)</small></div>
+  <div class="hudBox"><b id="timeVal">40:00</b><small id="timeLbl">⏱ Kalan süre</small></div>
+  <button class="iconBtn off" id="btnTts" title="Yönergeleri otomatik seslendir: kapalı" aria-pressed="false" aria-label="Yönergeleri otomatik seslendir">🔊</button>
+  <button class="iconBtn" id="btnFull" title="Tam ekran">⛶</button>
+</header>
+
+<main id="scenes">
+<!-- SAHNE 0 – GİRİŞ -->
+<section class="scene" id="s0"><!-- Giriş içeriği #intro katmanındadır --></section>
+
+<!-- SAHNE 1 – ATÖLYE -->
+<section class="scene" id="s1"><div class="panel">
+  <div class="sceneTitle">🏫 Dijital Tasarım Atölyesi <span class="tag">Sahne 1 · 3 dk</span></div>
+  <div class="desks">
+    <div class="desk" id="deskPs" data-k="ps" role="button" tabindex="0"></div>
+    <div class="desk" id="deskAi" data-k="ai" role="button" tabindex="0"></div>
+  </div>
+  <div class="infoRow">
+    <div class="card infoCard locked" id="infoPs">Piksel tabanlı program masasına tıkla</div>
+    <div class="card infoCard locked" id="infoAi">Vektörel tabanlı program masasına tıkla</div>
+    <div class="card pickAct" id="pickAct" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<!-- SAHNE 2 – PİKSEL TABANLI PROGRAM (uygulama penceresi) -->
+<section class="scene" id="s2"><div class="panel">
+  <div class="sceneTitle">🧪 Piksel Tabanlı Programda Yapay Zekâ Laboratuvarı <span class="tag">Sahne 2 · 10 dk</span></div>
+  <div class="app papp">
+    <div class="appBar">
+      <span class="appLogo" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30"><g fill="#7FC4A0"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="21" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/><rect x="21" y="11" width="8" height="8" rx="1.5"/><rect x="1" y="21" width="8" height="8" rx="1.5"/><rect x="11" y="21" width="8" height="8" rx="1.5"/><rect x="21" y="21" width="8" height="8" rx="1.5"/></g></svg></span>
+      <b>Piksel Tabanlı Program</b>
+      <span class="appTab"><span id="docName">gol_manzarasi.jpg</span><i aria-hidden="true">✕</i></span>
+    </div>
+    <div class="pBody">
+      <div class="pTools" id="psTools" role="toolbar" aria-label="Araçlar"></div>
+      <div class="pWork">
+        <div class="artboard" id="artboard">
+          <div id="photoFrame"></div>
+          <div class="ctxBar" id="ctxBar"></div>
+        </div>
+        <div class="pStatus"><b id="zoomVal">100%</b><input type="range" id="pZoom" min="50" max="150" step="5" value="100" aria-label="Yakınlaştırma"><span id="toolHint">Bir araç seç</span></div>
+      </div>
+      <div class="pSide">
+        <div class="pLayers"><h3>Katmanlar</h3><div id="layerList"></div></div>
+        <div class="pTasks"><h3>Görevler</h3><div id="psTaskList"></div>
+          <div class="feat" id="psFeat"></div>
+          <button class="appBtn" id="cmpBtn" disabled>🔁 Öncesi / Sonrası</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- SAHNE 3 – VEKTÖREL TABANLI PROGRAM (uygulama penceresi) -->
+<section class="scene" id="s3"><div class="panel">
+  <div class="sceneTitle">✒️ Vektörel Tabanlı Programda Yapay Zekâ Atölyesi <span class="tag">Sahne 3 · 10 dk</span></div>
+  <div class="app vapp">
+    <div class="appBar">
+      <span class="appLogo" aria-hidden="true"><svg viewBox="0 0 40 30" width="40" height="30" fill="none" stroke="#E6EBEE" stroke-width="2"><path d="M6 24 C10 8 30 8 34 24"/><rect x="2" y="21" width="6" height="6" fill="#2B3237"/><rect x="32" y="21" width="6" height="6" fill="#2B3237"/><rect x="17" y="6" width="6" height="6" fill="#2B3237"/></svg></span>
+      <b>Vektörel Tabanlı Program</b>
+      <span class="appTab">bisiklet_simge.svg<i aria-hidden="true">✕</i></span>
+      <button class="appInfo" id="featBtn">✨ YZ özellikleri · 1/4</button>
+    </div>
+    <div class="vBody">
+      <div class="pTools" id="vTools" role="toolbar" aria-label="Araçlar"></div>
+      <div class="vCenter">
+        <div class="vBrief"><span aria-hidden="true">🚲</span> <b>Müşteri brifi:</b> Okulumuzun <b>Bisiklet Kulübü</b> için tişört, rozet ve sosyal medyada kullanılacak <b>vektörel bir simge</b>. Küçük boyutta da okunaklı olmalı.</div>
+        <div class="vCanvas" id="vCanvas"><div class="vEmpty" id="vEmpty">İstemini yaz ve <b>Oluştur</b>’a bas.<br>Seçtiğin önizleme burada açılır.</div><svg id="vArt" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Seçilen simge"></svg><span class="vStatus" id="vStatus">Seçim aracı</span></div>
+        <div class="vThumbs">
+          <div class="vThumb empty" id="v0" role="button" tabindex="0">Önizleme 1</div>
+          <div class="vThumb empty" id="v1" role="button" tabindex="0">Önizleme 2</div>
+          <div class="vThumb empty" id="v2" role="button" tabindex="0">Önizleme 3</div>
+        </div>
+      </div>
+      <div class="vPanel">
+        <h3>Vektör Oluştur</h3>
+        <label class="vLbl" for="vPrompt">İstem</label>
+        <textarea id="vPrompt" maxlength="160" placeholder="örn: Mavi ve turuncu, sade bir bisiklet simgesi."></textarea>
+        <div class="qual" id="qual" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div id="promptTip"></div>
+        <span class="vLbl">İçerik Türü</span>
+        <div class="seg" id="vTur"><button data-v="sahne">Sahne</button><button data-v="konu">Konu</button><button data-v="simge">Simge</button></div>
+        <label class="vLbl" for="vDet">Ayrıntı <span id="vDetLbl">Orta</span></label>
+        <input type="range" id="vDet" min="0" max="2" step="1" value="1">
+        <div class="vTicks"><span>Az</span><span>Orta</span><span>Yüksek</span></div>
+        <span class="vLbl">Renkler <span id="vSwLbl">Mavi-turuncu</span></span>
+        <div class="sw" id="vSw"></div>
+        <button class="vGen" id="genBtn">Oluştur</button>
+        <div class="vRow"><button class="appBtn" id="recolorBtn" disabled>🎨 Yeniden Renklendir</button><button class="appBtn" id="reasonOpen" disabled>💬 Gerekçelendir</button></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- SAHNE 4 – OYUN -->
+<section class="scene" id="s4"><div class="panel">
+  <div class="sceneTitle">🎮 Tasarım Görevleri Oyunu <span class="tag">Sahne 4 · 10 dk</span></div>
+  <div class="game">
+    <div id="studioBg" aria-hidden="true"></div>
+    <div class="deck" id="deck"></div>
+    <div class="zones">
+      <div class="zone ps" data-z="ps" id="zonePs">
+        <div class="plate"><span class="mark" id="markPx"></span><div><b>Piksel Tabanlı Program</b><small>Fotoğraf · piksel dokusu · rötuş · montaj</small></div></div>
+        <div class="station" id="stationPx"></div>
+        <div class="tray"><span class="trayHint">⬇ Fotoğraf görevlerini buraya bırak</span></div>
+      </div>
+      <div class="zone ai" data-z="ai" id="zoneAi">
+        <div class="plate"><span class="mark" id="markVk"></span><div><b>Vektörel Tabanlı Program</b><small>Çizim tableti · eğriler · bağlantı noktaları</small></div></div>
+        <div class="station" id="stationVk"></div>
+        <div class="tray"><span class="trayHint">⬇ Logo, simge, desen görevlerini buraya bırak</span></div>
+      </div>
+    </div>
+    <div class="gameStats"><div id="gsLeft">Kalan kart: 8</div><div id="gsFirst">İlk denemede doğru: 0</div><div id="gsStreak">🔥 Seri: 0</div></div>
+  </div>
+</div></section>
+
+<!-- SAHNE 5 – QUIZ -->
+<section class="scene" id="s5"><div class="panel">
+  <div class="sceneTitle">🏆 Bilgini Ölç <span class="tag">Sahne 5 · 7 dk · 5 soru × 20 puan</span></div>
+  <div class="card quiz" id="quiz"></div>
+</div></section>
+
+<!-- SONUÇ -->
+<section class="scene" id="s6">
+  <div class="card result">
+    <div>
+      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#ece8ff" stroke-width="14"/>
+        <circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" style="transition:stroke-dashoffset 1.6s"/>
+        <defs><linearGradient id="rg"><stop offset="0" stop-color="#2f8fff"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient></defs></svg>
+        <div class="val"><div><b id="scoreBig">0</b><small>/ 100 puan</small></div></div></div>
+      <div class="badge" id="badge"></div>
+      <div style="text-align:center;margin-top:14px;font-size:18px;font-weight:800;color:var(--ink2)" id="xpSum"></div>
+    </div>
+    <div style="overflow:auto">
+      <h2 style="font-size:32px">📊 Değerlendirme Sonucu</h2>
+      <div style="font-size:19px;font-weight:700;color:var(--ink2)" id="rCounts"></div>
+      <div class="rList" id="rList"></div>
+      <h3 style="font-size:22px;margin-bottom:8px">🪞 Öz Değerlendirme <small style="font-size:15px;color:var(--ink2)">(yalnızca bu ekranda kalır)</small></h3>
+      <div class="self" id="selfBox"></div>
+      <div style="display:flex;gap:14px;margin-top:20px;flex-wrap:wrap">
+        <button class="btn" id="retryQuiz">🔄 Testi Tekrarla</button>
+        <button class="btn ghost" id="backScenes">🏫 Sahnelere Dön</button>
+        <button class="btn ghost" id="restartAll">⟲ Baştan Başla</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- REHBER KARAKTER -->
+<div id="guide">
+  <div id="bubble"><div class="whoRow"><span class="who">Yönerge · Defne Hoca</span><button type="button" class="ttsBtn" id="ttsBtn" aria-label="Yönergeyi sesli dinle">🔊 Dinle</button></div><div id="bubbleTxt" role="status" aria-live="polite"></div></div>
+</div>
+
+<div id="toast"><span class="ic">✓</span><span id="toastTxt"></span></div>
+<div id="modal"><div class="card" id="modalBox"></div></div>
+<div id="confetti"></div>
+</div></div>
+
+<script>
+/* =========================================================
+   SCORM 1.2 bağlantısı: LMS varsa puanı ve tamamlanmayı bildirir;
+   LMS yoksa (dosya doğrudan açılırsa) hiçbir şey yapmaz.
+   ========================================================= */
+window.SCO=(function(){
+ function findAPI(w){let n=0;try{while(w&&!w.API&&w.parent&&w.parent!==w&&n<10){w=w.parent;n++;}return w&&w.API?w.API:null;}catch(e){return null;}}
+ let api=findAPI(window);if(!api){try{if(window.opener)api=findAPI(window.opener);}catch(e){}}
+ let ok=false,done=false,best=-1,status='';const t0=Date.now();
+ if(api){try{const r=api.LMSInitialize('');ok=(r===true||r==='true');}catch(e){}}
+ const set=(k,v)=>{if(ok)try{api.LMSSetValue(k,String(v));}catch(e){}};
+ const get=k=>{if(!ok)return '';try{return String(api.LMSGetValue(k)||'');}catch(e){return '';}};
+ const commit=()=>{if(ok)try{api.LMSCommit('');}catch(e){}};
+ /* Geçme notu: 60. LMS kendi mastery_score değerini veriyorsa (manifestteki masteryscore) o kullanılır. */
+ let PASS=60;
+ if(ok){status=get('cmi.core.lesson_status');if(!status||status==='not attempted'){status='incomplete';set('cmi.core.lesson_status',status);}
+  const m=parseFloat(get('cmi.student_data.mastery_score'));if(!isNaN(m)&&m>0&&m<=100)PASS=m;
+  const old=parseFloat(get('cmi.core.score.raw'));if(!isNaN(old))best=old;commit();}
+ const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/3600)).padStart(4,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+ /* score(puan, bitti): her cevaptan sonra çağrılır. En yüksek puan saklanır.
+    Test yarıdaysa durum değişmez (incomplete); test bitince en yüksek puana göre passed/failed.
+    Bir kez passed olan öğrenci tekrar düşük alırsa failed'a düşmez. */
+ function score(sc,final){if(!ok)return;if(sc>best){best=sc;set('cmi.core.score.min',0);set('cmi.core.score.max',100);set('cmi.core.score.raw',sc);}
+  if(final&&status!=='passed'){status=best>=PASS?'passed':'failed';set('cmi.core.lesson_status',status);}
+  commit();}
+ function loc(i){if(!ok)return;set('cmi.core.lesson_location',i);commit();}
+ /* Kaldığı yerden devam: ilerleme suspend_data'da JSON olarak tutulur (SCORM 1.2 sınırı 4096 karakter). */
+ function save(o,now){if(!ok)return;try{const s=JSON.stringify(o);if(s.length<=4096)set('cmi.core.suspend_data',s);}catch(e){}if(now)commit();}
+ function load(){if(!ok)return null;const s=get('cmi.core.suspend_data');if(!s)return null;try{const o=JSON.parse(s);return o&&typeof o==='object'?o:null;}catch(e){return null;}}
+ function finish(){if(!ok||done)return;done=true;if(window.saveProgress)try{saveProgress();}catch(e){}
+  set('cmi.core.session_time',fmt(Date.now()-t0));set('cmi.core.exit','suspend');commit();try{api.LMSFinish('');}catch(e){}}
+ addEventListener('pagehide',finish);addEventListener('beforeunload',finish);
+ return {get on(){return ok;},get pass(){return PASS;},score,loc,save,load,finish,lastLoc:ok?get('cmi.core.lesson_location'):''};
+})();
+</script>
+<script>
+"use strict";
+/* =========================================================
+   ÇEKİRDEK: ölçekleme, gezinme, rehber, puan, ses, efektler
+   ========================================================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'); let scale=1;
+function fit(){scale=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*scale)/2}px,${(innerHeight-1080*scale)/2}px) scale(${scale})`;}
+addEventListener('resize',fit);fit();
+stage.addEventListener('scroll',()=>{stage.scrollTop=0;stage.scrollLeft=0;});
+function toStage(e){const r=stage.getBoundingClientRect();return{x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale};}
+function rel(e,el){const r=el.getBoundingClientRect();return{x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale};}
+
+const SCENES=[
+ {id:'s0',name:'Giriş'},
+ {id:'s1',name:'Atölye',min:3,icon:'🏫',col:'#15c3b0'},
+ {id:'s2',name:'Piksel Tabanlı Program',min:10,icon:'🧪',col:'#2f8fff'},
+ {id:'s3',name:'Vektörel Tabanlı Program',min:10,icon:'✒️',col:'#ff8a1f'},
+ {id:'s4',name:'Oyun',min:10,icon:'🎮',col:'#ff5fa2'},
+ {id:'s5',name:'Bilgini Ölç',min:7,icon:'🏆',col:'#7b5cff'},
+ {id:'s6',name:'Sonuç',icon:'📊',col:'#1fbf6a'}];
+const S={cur:0,xp:0,done:{},started:false,t0:0,sound:true};
+
+/* ---- Ses yok: uygulama tamamen sessizdir (efekt çağrıları boş yer tutucular) ---- */
+const sfx={good(){},bad(){},click(){},win(){},magic(){}};
+$('#btnFull').onclick=()=>{const d=document;if(!d.fullscreenElement){(d.documentElement.requestFullscreen||function(){}).call(d.documentElement);}else{d.exitFullscreen&&d.exitFullscreen();}};
+
+/* ---- 2.5D paralaks + eğim ---- */
+stage.addEventListener('pointermove',e=>{const p=toStage(e);stage.style.setProperty('--mx',((p.x/1920)*2-1).toFixed(3));stage.style.setProperty('--my',((p.y/1080)*2-1).toFixed(3));});
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('.tilt');$$('.tilt.tilting').forEach(x=>{if(x!==t){x.classList.remove('tilting');x.style.transform='';}});
+ if(!t||t.classList.contains('dragging'))return;const r=t.getBoundingClientRect();const px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
+ t.classList.add('tilting');t.style.transform=`perspective(900px) rotateY(${px*12}deg) rotateX(${-py*10}deg) translateZ(20px)`;});
+
+/* ---- Yönerge paneli: metin bir anda ve tamamen gösterilir ---- */
+let fullText='';
+function say(html,id){fullText=html;const b=$('#bubble');b.style.animation='none';void b.offsetWidth;b.style.animation='';
+ $('#bubbleTxt').innerHTML=html;b.scrollTop=0;VO.id=id||null;
+ if(VO.auto&&S.cur!==0)speakGuide();else stopGuide();}
+/* ---- Yönerge seslendirme: her yönergenin kendi MP3 dosyası vardır (sesler/<kimlik>.mp3, ElevenLabs · Hope) ---- */
+const VO={audio:new Audio(),id:null,auto:false,playing:false,warned:false};VO.audio.preload='none';
+function ttsUI(){const b=$('#ttsBtn'),h=$('#btnTts'),can=!!VO.id;
+ b.disabled=!can;b.classList.toggle('on',VO.playing);b.textContent=VO.playing?'⏹ Durdur':'🔊 Dinle';b.title=VO.playing?'Seslendirmeyi durdur':'Yönergeyi sesli dinle';
+ h.classList.toggle('off',!VO.auto);h.setAttribute('aria-pressed',VO.auto);h.title=`Yönergeleri otomatik seslendir: ${VO.auto?'açık':'kapalı'}`;}
+function stopGuide(){VO.playing=false;VO.audio.pause();ttsUI();}
+function speakGuide(){if(!VO.id)return;const a=VO.audio;a.pause();a.src='sesler/'+VO.id+'.mp3';VO.playing=true;ttsUI();
+ const p=a.play();if(p&&p.catch)p.catch(()=>{VO.playing=false;ttsUI();});}
+VO.audio.addEventListener('ended',()=>{VO.playing=false;ttsUI();});
+VO.audio.addEventListener('error',()=>{if(!VO.audio.getAttribute('src'))return;VO.playing=false;ttsUI();
+ if(!VO.warned){VO.warned=true;toast('Ses dosyası bulunamadı. “sesler” klasörü bu sayfayla aynı klasörde olmalı.','info');}});
+$('#ttsBtn').onclick=()=>{if(VO.playing)stopGuide();else speakGuide();};
+$('#btnTts').onclick=()=>{VO.auto=!VO.auto;ttsUI();if(VO.auto&&S.cur!==0)speakGuide();else stopGuide();};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuide();});
+setTimeout(ttsUI,0);
+const GUIDE_TIPS={0:['Hazır olduğunda <b>Atölyeye Gir</b> düğmesine bas!'],
+ 1:['Piksel tabanlı program, fotoğraflar gibi <b>piksellerden</b> oluşan görüntülerle çalışır.','Vektörel tabanlı program <b>matematiksel yollar (vektör)</b> kullanır; bu yüzden büyütünce bozulmaz.','Sıra Sende etkinliğinde her iş için doğru programı seç!'],
+ 2:['Doğru aracı seçmek, iyi sonucun yarısıdır!','Üretken Dolgu, seçtiğin alanı yazdığın <b>isteme</b> göre doldurur.','Yapay zekâ sonucu her zaman kontrol edilmeli; gerekirse <b>yeniden oluştur</b>.'],
+ 3:['İyi bir istem: <b>nesne + renk + stil + ayrıntı</b> içerir.','Simge tasarlarken içerik türünü <b>Simge</b> seç.','Logolarda az ayrıntı, küçük boyutta okunaklılık sağlar.'],
+ 4:['Fotoğraf → çoğunlukla piksel tabanlı program. Logo, simge, piktogram → vektörel tabanlı program.','Kartı sürükleyemiyorsan önce karta, sonra masaya dokunabilirsin.'],
+ 5:['Acele etme, soruyu dikkatle oku.','Her doğru cevap 20 puan!'],6:['Öz değerlendirmeni yapmayı unutma!']};
+
+/* ---- Bildirimler ve efektler ---- */
+let toastT=null;
+function toast(msg,kind='good',ms){const t=$('#toast');t.className=kind;$('.ic',t).textContent=kind==='good'?'✓':kind==='bad'?'✗':'i';
+ $('#toastTxt').innerHTML=msg;requestAnimationFrame(()=>t.classList.add('show'));clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||Math.max(3200,msg.length*55));}
+function addXP(n,el){S.xp+=n;const v=$('#xpVal');v.textContent=S.xp;v.parentElement.classList.remove('shake');void v.offsetWidth;v.parentElement.classList.add('shake');
+ const p=document.createElement('div');p.className='xpPop';p.textContent='+'+n;let x=960,y=500;
+ if(el){const r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();x=(r.left+r.width/2-s.left)/scale;y=(r.top-s.top)/scale;}
+ p.style.left=(x-30)+'px';p.style.top=y+'px';stage.appendChild(p);setTimeout(()=>p.remove(),1300);}
+function confetti(n=90){const c=$('#confetti');const cols=stage.classList.contains('calm')?['#456170','#8FA3AD','#B9C3BF','#8C7B5E','#D7DDD9','#27333A']:['#2f8fff','#ff8a1f','#7b5cff','#1fbf6a','#ffd43b','#ff5fa2'];
+ for(let i=0;i<n;i++){const d=document.createElement('div');d.className='cf';d.style.left=Math.random()*1920+'px';d.style.background=cols[i%6];
+ d.style.animationDuration=(1.8+Math.random()*1.8)+'s';d.style.animationDelay=Math.random()*.5+'s';c.appendChild(d);setTimeout(()=>d.remove(),4200);}}
+function sparkles(container,x,y,n=14){for(let i=0;i<n;i++){const s=document.createElement('div');s.className='spark';s.style.left=x+'px';s.style.top=y+'px';
+ s.style.setProperty('--dx',(Math.random()*160-80)+'px');s.style.setProperty('--dy',(Math.random()*160-80)+'px');container.appendChild(s);setTimeout(()=>s.remove(),950);}}
+function modal(html){$('#modalBox').innerHTML=html;$('#modal').classList.add('show');}
+function closeModal(){$('#modal').classList.remove('show');}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal();});
+
+/* ---- İlerleme ve gezinme ---- */
+function buildSteps(){const nav=$('#steps');SCENES.slice(1).forEach((s,i)=>{const d=document.createElement('div');d.className='step';d.dataset.i=i+1;
+ d.innerHTML=`<button title="${s.name} sahnesine git"><span class="n">${i<5?i+1:'★'}</span>${s.name}</button>`;d.querySelector('button').onclick=()=>{if(!S.started)startLesson();go(i+1);};nav.appendChild(d);});}
+function complete(i){if(S.done[i])return;S.done[i]=true;updSteps();saveProgress(true);}
+function updSteps(){let n=0;$$('.step').forEach(st=>{const i=+st.dataset.i;st.classList.toggle('active',i===S.cur);st.classList.toggle('done',!!S.done[i]);if(S.done[i]&&i<=5)n++;});
+ $('#progFill').style.width=(n/5*100)+'%';}
+const ENTER={};
+function go(i){i=Math.max(0,Math.min(6,i));const prev=S.cur;if(i===0)stopGuide();stage.classList.toggle('calm',i<=1);if(window.Intro)Intro.show(i===0);$$('.scene').forEach(s=>s.classList.remove('active'));$('#'+SCENES[i].id).classList.add('active');S.cur=i;updSteps();if(i>0){SCO.loc(i);saveProgress(true);}if(ENTER[i])ENTER[i](prev);}
+function navButtons(sec,i,nextLabel){const d=document.createElement('div');d.className='navBtns';
+ d.innerHTML=`<button class="btn ghost">◀ Geri</button><button class="btn ok">${nextLabel||'İleri ▶'}</button>`;
+ d.children[0].onclick=()=>go(i-1);d.children[1].onclick=()=>go(i+1);$('#'+sec).appendChild(d);return d.children[1];}
+function startLesson(){if(S.started)return;S.started=true;S.t0=Date.now();setInterval(tick,1000);}
+function tick(){const left=2400-Math.floor((Date.now()-S.t0)/1000);const a=Math.abs(left);const t=String(Math.floor(a/60)).padStart(2,'0')+':'+String(a%60).padStart(2,'0');
+ $('#timeVal').textContent=(left<0?'+':'')+t;$('#timeLbl').textContent=left<0?'⏱ Ek süre':'⏱ Kalan süre';$('#timeVal').style.color=left<300?'#ef4444':'';
+ if(left===0)toast('40 dakikalık ders süresi doldu. İstersen kaldığın yerden devam edebilirsin.','info');}
+$('#startBtn').onclick=()=>{startLesson();go(1);};
+</script>
+
+<script>
+/* =========================================================
+   GİRİŞ – piksel/vektör yakınlaştırma ve sesli rehber
+   ========================================================= */
+window.Intro=(function(){
+ const intro=$('#intro');
+ /* ---- Aynı bisiklet simgesi (240×240 birim) ---- */
+ const NAVY='#27333A',COB='#456170',W8=9,CARD='#FAF9F6';
+ const P={rear:[62,160,42],front:[178,160,42],frame:'M62 160 L110 160 L92 100 Z M92 100 L156 96 L110 160 M156 96 L178 160',
+  post:'M92 100 L94 86',seat:'M78 86 C86 78 104 78 110 86',bar:'M156 96 L152 78 C160 68 174 68 182 80'};
+ const ICON_SVG=`<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="62" cy="160" r="42" stroke="${NAVY}" stroke-width="${W8}"/><circle cx="178" cy="160" r="42" stroke="${NAVY}" stroke-width="${W8}"/>
+  <path d="${P.frame}" stroke="${COB}" stroke-width="${W8}"/><path d="${P.post}" stroke="${NAVY}" stroke-width="7"/>
+  <path d="${P.seat}" stroke="${NAVY}" stroke-width="${W8}"/><path d="${P.bar}" stroke="${NAVY}" stroke-width="7"/></g>
+  <circle cx="110" cy="160" r="9" fill="${NAVY}"/><circle cx="62" cy="160" r="5" fill="${NAVY}"/><circle cx="178" cy="160" r="5" fill="${NAVY}"/>`;
+ /* Bağlantı noktaları [x,y] ve tutamaçlar [ax,ay,hx,hy] */
+ const k=42*.5523,ANCH=[[62,160],[110,160],[92,100],[156,96],[178,160],[94,86],[78,86],[110,86],[152,78],[182,80]],HAND=[[78,86,86,78],[110,86,104,78],[152,78,160,68],[182,80,174,68]];
+ [[62,160],[178,160]].forEach(([cx,cy])=>{[[cx-42,cy,0,1],[cx+42,cy,0,1],[cx,cy-42,1,0],[cx,cy+42,1,0]].forEach(([x,y,hx,hy])=>{ANCH.push([x,y]);HAND.push([x,y,x-hx*k,y-hy*k],[x,y,x+hx*k,y+hy*k]);});});
+ /* Gerçek piksel örneği: aynı simge 200×200 piksellik bir görüntüye taranır */
+ const RES=200,off=document.createElement('canvas');off.width=off.height=RES;
+ {const c=off.getContext('2d');c.fillStyle=CARD;c.fillRect(0,0,RES,RES);c.scale(RES/240,RES/240);c.lineCap='round';c.lineJoin='round';
+  const st=(d,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.stroke(new Path2D(d));};
+  [P.rear,P.front].forEach(([x,y,r])=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=NAVY;c.lineWidth=W8;c.stroke();});
+  st(P.frame,COB,W8);st(P.post,NAVY,7);st(P.seat,NAVY,W8);st(P.bar,NAVY,7);
+  c.fillStyle=NAVY;[[110,160,9],[62,160,5],[178,160,5]].forEach(([x,y,r])=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();});}
+ const svg=$('#vkView');svg.innerHTML=ICON_SVG+'<g id="vkAnch"></g>';
+ const V={z:1,cx:120,cy:120},FOCUS={x:96,y:92};
+ const HINT={1:'Büyüt; kareleri ve bağlantı noktalarını karşılaştır. Büyütünce görüntüyü sürükleyerek gezinebilirsin.',
+  4:'4×: Piksel örnekte kenarlar basamaklanmaya başladı; vektörde çizgiler pürüzsüz. Mavi kenarlı kareler bağlantı noktalarıdır.',
+  8:'8×: Her kare tek bir piksel; büyütmek yeni ayrıntı eklemez. Vektörde bağlantı noktaları ve ince tutamaç çizgileri eğrinin biçimini belirler.'};
+ function clamp(){const h=120/V.z;V.cx=Math.max(h,Math.min(240-h,V.cx));V.cy=Math.max(h,Math.min(240-h,V.cy));}
+ function render(){if(intro.hidden)return;clamp();const sw=240/V.z,sx=V.cx-sw/2,sy=V.cy-sw/2;
+  const cv=$('#pxView'),bw=cv.parentElement.clientWidth||300,dpr=window.devicePixelRatio||1,Wp=Math.round(bw*dpr);
+  if(cv.width!==Wp){cv.width=cv.height=Wp;}const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle=CARD;c.fillRect(0,0,Wp,Wp);
+  const R=RES/240;c.drawImage(off,sx*R,sy*R,sw*R,sw*R,0,0,Wp,Wp);
+  if(V.z>=4){const ps=Wp/(sw*R);c.strokeStyle='rgba(39,51,58,.14)';c.lineWidth=1;c.beginPath();
+   for(let g=Math.ceil(sx*R);g<=(sx+sw)*R;g++){const p=Math.round((g-sx*R)*ps)+.5;c.moveTo(p,0);c.lineTo(p,Wp);}
+   for(let g=Math.ceil(sy*R);g<=(sy+sw)*R;g++){const p=Math.round((g-sy*R)*ps)+.5;c.moveTo(0,p);c.lineTo(Wp,p);}c.stroke();}
+  svg.setAttribute('viewBox',`${sx.toFixed(2)} ${sy.toFixed(2)} ${sw.toFixed(2)} ${sw.toFixed(2)}`);
+  const u=sw/(svg.clientWidth||bw);let a='';
+  if(V.z>1){a+=HAND.map(([x,y,hx,hy])=>`<line x1="${x}" y1="${y}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#7A868B" stroke-width="${1.5*u}"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="${4.5*u}" fill="${COB}"/>`).join('');
+   a+=ANCH.map(([x,y])=>`<rect x="${x-6*u}" y="${y-6*u}" width="${12*u}" height="${12*u}" fill="${CARD}" stroke="${COB}" stroke-width="${2.2*u}"/>`).join('');}
+  $('#vkAnch').innerHTML=a;$('#miHint').textContent=HINT[V.z];}
+ function setZoom(z){if(V.z===1&&z>1){V.cx=FOCUS.x;V.cy=FOCUS.y;}if(z===1){V.cx=V.cy=120;}V.z=z;
+  $$('#intro .mi-z button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));render();}
+ $$('#intro .mi-z button').forEach(b=>b.onclick=()=>setZoom(+b.dataset.z));
+ /* İki örnek birlikte sürüklenerek gezilir */
+ ['#pxBox','#vkBox'].forEach(id=>{const box=$(id);let st=null;
+  box.addEventListener('pointerdown',e=>{if(V.z===1)return;st={x:e.clientX,y:e.clientY,cx:V.cx,cy:V.cy};try{box.setPointerCapture(e.pointerId);}catch(_){}box.classList.add('drag');});
+  box.addEventListener('pointermove',e=>{if(!st)return;const u=240/V.z/box.clientWidth;V.cx=st.cx-(e.clientX-st.x)*u;V.cy=st.cy-(e.clientY-st.y)*u;render();});
+  const end=()=>{st=null;box.classList.remove('drag');};box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);});
+ if(window.ResizeObserver)new ResizeObserver(()=>render()).observe($('#pxBox'));else addEventListener('resize',render);
+ /* ---- Sesli rehber: Defne Hoca'nın anlatımı yalnızca giriş ekranında çalar ---- */
+ const narr=$('#narr'),gBtn=$('#guideBtn'),gSt=$('#guideState'),gTxt=$('#guideTxt');let missing=false;
+ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+ function ui(){const playing=!narr.paused&&!narr.ended,started=narr.currentTime>0&&!narr.ended;gBtn.setAttribute('aria-pressed',playing);
+  $('#guideIco').setAttribute('d',playing?'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z':'M3 2.5v11l10-5.5z');
+  $('#guideLbl').textContent=playing?'Sesli rehberi duraklat':started?'Sesli rehbere devam et':'Sesli rehber';
+  if(missing){gBtn.hidden=true;gSt.hidden=true;return;}
+  gSt.dataset.state=playing||started?'on':'idle';$('#guideFill').style.width=(narr.duration?narr.currentTime/narr.duration*100:0)+'%';
+  gTxt.textContent=playing||started?fmt(narr.currentTime)+' / '+fmt(narr.duration):"Defne Hoca'nın anlatımı"+(narr.duration?' · '+fmt(narr.duration):'');}
+ ['play','pause','ended','timeupdate','loadedmetadata'].forEach(e=>narr.addEventListener(e,ui));
+ narr.addEventListener('error',()=>{missing=true;ui();});
+ gBtn.onclick=()=>{if(missing){ui();return;}if(narr.paused){if(narr.ended)narr.currentTime=0;narr.play().catch(()=>{if(narr.error)missing=true;ui();if(!missing)gTxt.textContent='Ses başlatılamadı; tekrar dene.';});}else narr.pause();};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!narr.paused)narr.pause();});
+ function show(on){intro.hidden=!on;if(!on&&!narr.paused)narr.pause();if(on)requestAnimationFrame(render);}
+ return {show,render,setZoom,V};
+})();
+</script>
+
+<script>
+/* =========================================================
+   SAHNE 1 – DİJİTAL TASARIM ATÖLYESİ
+   ========================================================= */
+function deskSVG(k){const ps=k==='ps';const c=ps?'#2f8fff':'#ff8a1f',cd=ps?'#0b4fa8':'#b85300';
+ let screen='';
+ if(ps){let cells='';const pal=['#8fd3ff','#6cc0ff','#ffd43b','#ffb15c','#1fbf6a','#169a55','#7db7ff','#ff8fa0'];
+  for(let y=0;y<8;y++)for(let x=0;x<12;x++){const sky=y<4;let col=sky?pal[(x+y)%2]:pal[4+((x*3+y)%2)];if(x>=8&&x<=9&&y>=1&&y<=2)col=pal[2+((x+y)%2)];if(y===4&&x%3===0)col='#7db7ff';
+   cells+=`<rect x="${x*24}" y="${y*20}" width="23" height="19" fill="${col}"/>`;}
+  screen=`<g transform="translate(36 30)">${cells}</g><text x="180" y="208" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">PİKSEL ızgarası</text>`;}
+ else{screen=`<g transform="translate(36 30)"><rect width="288" height="160" fill="#fff"/>
+   <path d="M30 130 C 80 10, 160 10, 200 90 S 260 150, 270 40" stroke="#1c1d3a" stroke-width="4" fill="none"/>
+   <path d="M30 130 L80 30 M200 90 L240 130 M200 90 L160 50" stroke="#ff8a1f" stroke-width="2"/>
+   <g fill="#fff" stroke="#2f8fff" stroke-width="3"><rect x="24" y="124" width="12" height="12"/><rect x="194" y="84" width="12" height="12"/><rect x="264" y="34" width="12" height="12"/></g>
+   <g fill="#ff8a1f"><circle cx="80" cy="30" r="6"/><circle cx="240" cy="130" r="6"/><circle cx="160" cy="50" r="6"/></g></g>
+   <text x="180" y="208" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">VEKTÖR yolları</text>`;}
+ return `<svg viewBox="0 0 600 470">
+  <ellipse cx="300" cy="440" rx="260" ry="26" fill="rgba(0,0,0,.25)"/>
+  <path d="M60 330 L300 250 L560 330 L300 420Z" fill="#fff6e8"/><path d="M60 330 L300 420 L300 446 L60 356Z" fill="#e6d6bd"/><path d="M560 330 L300 420 L300 446 L560 356Z" fill="#d4c0a2"/>
+  <path d="M120 360 L120 440 M480 360 L480 440" stroke="#c1a984" stroke-width="12" stroke-linecap="round"/>
+  <g class="mon"><rect x="270" y="270" width="60" height="40" fill="#5a5c80"/><ellipse cx="300" cy="318" rx="70" ry="14" fill="#3a3c5e"/>
+   <g transform="translate(120 40)"><rect x="0" y="0" width="360" height="236" rx="18" fill="#2a2c45"/><rect x="18" y="12" width="324" height="212" rx="10" fill="${cd}"/>${screen}</g></g>
+  <g transform="translate(400 330) rotate(-14)"><rect width="110" height="70" rx="10" fill="#3a3c5e"/><rect x="8" y="8" width="94" height="54" rx="6" fill="${c}" opacity=".7"/></g>
+  <circle cx="160" cy="350" r="18" fill="${c}"/><rect x="152" y="300" width="16" height="50" rx="6" fill="#ffd43b" transform="rotate(10 160 330)"/>
+</svg>`;}
+const DESK_IMG={ps:'atolye_piksel.png',ai:'atolye_vektor.png'};
+function deskHTML(k){const ps=k==='ps',name=ps?'Piksel Tabanlı Program':'Vektörel Tabanlı Program';
+ return `<div class="deskArt"><img src="${DESK_IMG[k]}" alt="${name} çalışma masası" draggable="false"><div class="deskFb" hidden>${deskSVG(k)}</div></div>
+  <div class="lbl">${name}</div><div class="deskHint">Tıkla ve keşfet</div>`;}
+function deskFallback(d){const img=d.querySelector('.deskArt img');if(img)img.remove();d.querySelector('.deskFb').hidden=false;}
+const INFO={ps:`<h3><span style="color:var(--ps)">■</span> Piksel Tabanlı Program</h3><p><b>Piksel tabanlı (raster)</b> görüntü düzenleme programıdır. Görüntü, renkli küçük karelerden (piksellerden) oluşur.</p>
+ <ul><li>Fotoğraf rötuşu, montaj, renk düzeltme</li><li>Yapay zekâ: Üretken Dolgu, Üretken Genişletme, Kaldırma Aracı, Arka Plan Oluştur</li><li>Büyütünce pikseller belirginleşir</li></ul>`,
+ ai:`<h3><span style="color:var(--ai)">■</span> Vektörel Tabanlı Program</h3><p><b>Vektörel</b> grafik programıdır. Şekiller, noktalar ve eğrilerle (matematiksel yollarla) tanımlanır.</p>
+ <ul><li>Logo, simge, piktogram, illüstrasyon</li><li>Yapay zekâ: Metinden Vektör Grafiğe, Üretken Yeniden Renklendirme, Üretken Şekil Dolgusu</li><li>Sonsuz büyütülür, netlik kaybolmaz</li></ul>`};
+const s1={seen:{},picked:false};
+['ps','ai'].forEach(k=>{const d=$(k==='ps'?'#deskPs':'#deskAi');d.innerHTML=deskHTML(k);
+ const img=d.querySelector('.deskArt img');img.addEventListener('error',()=>deskFallback(d));if(img.complete&&!img.naturalWidth)deskFallback(d);
+ d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();d.click();}};
+ d.onclick=()=>{const box=$(k==='ps'?'#infoPs':'#infoAi');box.classList.remove('locked');box.innerHTML=INFO[k];
+  if(!s1.seen[k]){s1.seen[k]=true;d.classList.add('seen');addXP(10,d);sfx.good();}
+  say(k==='ps'?'<b>Piksel tabanlı program</b> piksellerle çalışır. Bir fotoğrafı yakından incelersen küçük renkli kareler görürsün. Fotoğraf düzenleme için idealdir.':'<b>Vektörel tabanlı program</b> vektörlerle çalışır. Noktalar ve eğriler matematikle tanımlandığı için logo ve simgeler her boyutta net kalır.',k==='ps'?'s1_ps':'s1_ai');
+  s1check();};});
+/* ---- Sıra Sende: Hangi Programı Seçersin? (iki adımlı etkinlik) ---- */
+const PICK_TASKS=[
+ {img:()=>landscapeSVG().replace(/ id="(gen|cone|bag|junk)"/g,'').replace(/id="(sky|lake|mead)"/g,'id="pa_$1"').replace(/url\(#(sky|lake|mead)\)/g,'url(#pa_$1)').replace('preserveAspectRatio="none"','preserveAspectRatio="xMidYMid slice"').replace('class="photo" ',''),
+  q:'Afişte kullanılacak fotoğraftan trafik konisini kaldırmak için hangi programı seçersin?',a:'ps',
+  hint:'İpucu: Fotoğraf, renkli küçük karelerden oluşur. Bu kareleri düzenleyebilen programı düşün.',
+  ok:'Doğru! Fotoğraf piksellerden oluşur; piksel tabanlı programın Kaldırma Aracı koniyi siler ve boşluğu çevresiyle uyumlu biçimde doldurur.'},
+ {img:()=>`<svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid meet">${bikeArt({tur:'simge',nesne:'bisiklet',stil:'min',detay:'orta'},1,['#456170','#8C7B5E','#27333A']).g}</svg>`,
+  q:'Bu simgeyi hem küçük bir etikette hem de büyük bir pankartta kullanmak için hangi programı seçersin?',a:'ai',
+  hint:'İpucu: Simge çok küçülüp çok büyüyecek. Büyütüldüğünde netliğini kaybetmeyen grafik türünü düşün.',
+  ok:'Doğru! Vektörel simge matematiksel yollarla tanımlanır; küçük etikette de büyük pankartta da netliğini korur.'}];
+const PROG_N={ps:'Piksel Tabanlı Program',ai:'Vektörel Tabanlı Program'};
+const pa={i:0,solved:{}};
+function renderPick(){const box=$('#pickAct'),head='<div class="paHead"><h3>Sıra Sende: Hangi Programı Seçersin?</h3>';
+ if(pa.i>=PICK_TASKS.length){box.innerHTML=head+'<span class="paStep">2 / 2</span></div><div class="paDone"><b>✓ Etkinlik tamamlandı</b><p>Fotoğraf düzenlemek için <b>piksel tabanlı</b>, her boyutta net kalması gereken simge ve logolar için <b>vektörel tabanlı</b> program seçilir.</p></div>';return;}
+ const t=PICK_TASKS[pa.i];
+ box.innerHTML=head+`<span class="paStep">Görev ${pa.i+1} / 2</span></div>
+  <div class="paBody"><div class="paImg" aria-hidden="true">${t.img()}</div><p class="paQ">${t.q}</p></div>
+  <div class="paBtns">${['ps','ai'].map(k=>`<button type="button" class="paBtn" data-k="${k}">${PROG_N[k]}</button>`).join('')}</div>
+  <div class="paFb" id="paFb"></div>`;
+ $$('#pickAct .paBtn').forEach(b=>b.onclick=()=>answerPick(b));}
+function answerPick(b){const t=PICK_TASKS[pa.i],fb=$('#paFb');
+ if(b.dataset.k!==t.a){sfx.bad();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');fb.className='paFb hint';fb.innerHTML=`<p>${t.hint} Yeniden dene.</p>`;return;}
+ sfx.good();b.classList.add('ok');$('#pickAct .paBtns').classList.add('locked');fb.className='paFb good';
+ fb.innerHTML=`<p>${t.ok}</p><button type="button" class="paNext" id="paNext">Devam Et ▶</button>`;
+ if(!pa.solved[pa.i]){pa.solved[pa.i]=true;addXP(5,b);}
+ $('#paNext').onclick=()=>{pa.i++;renderPick();if(pa.i>=PICK_TASKS.length){s1.picked=true;
+  say('Etkinliği tamamladın! <b>Fotoğraf</b> işleri için piksel tabanlı programı, <b>her boyutta net kalması gereken simge ve logolar</b> için vektörel tabanlı programı seçiyoruz.','s1_act');s1check();}};
+ $('#paNext').focus();}
+function s1check(){if(s1.seen.ps&&s1.seen.ai&&s1.picked&&!S.done[1]){complete(1);toast('Sahne 1 tamamlandı! Piksel tabanlı program laboratuvarına geçebilirsin.','good');confetti(50);sfx.win();s1next.classList.add('pulse');}}
+const s1next=navButtons('s1',1);
+let paInit=false;
+ENTER[1]=()=>{if(!paInit){paInit=true;renderPick();}say('Dijital tasarım atölyemize hoş geldin! Ben <b>Defne Hoca</b>. Burada iki çalışma masası var: <b>piksel tabanlı program</b> ve <b>vektörel tabanlı program</b>. Her iki masaya tıklayarak programları tanı, sonra <b>Sıra Sende</b> etkinliğinde iki görevi çöz.','s1_welcome');};
+ENTER[0]=()=>say('Merhaba! Bugün <b>piksel tabanlı</b> ve <b>vektörel tabanlı programlardaki</b> yapay zekâ araçlarını keşfedeceğiz. Beş sahne seni bekliyor. Hazırsan başlayalım!');
+</script>
+
+<script>
+/* =========================================================
+   SAHNE 2 – PİKSEL TABANLI PROGRAM YAPAY ZEKÂ LABORATUVARI (görseller)
+   Fotoğraf koordinatları: 1000×560; ekranda K=0.86 ölçekle
+   ========================================================= */
+const K=0.9, PW=1000*K, PH=560*K, FW0=Math.round(640*K);
+function landscapeSVG(){return `<svg class="photo" viewBox="0 0 1000 560" preserveAspectRatio="none">
+ <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4ff"/><stop offset=".7" stop-color="#bfe3ff"/><stop offset="1" stop-color="#ffe9c7"/></linearGradient>
+ <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3e8"/><stop offset="1" stop-color="#1f6fb8"/></linearGradient>
+ <linearGradient id="mead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ccf5a"/><stop offset="1" stop-color="#3f9a3a"/></linearGradient></defs>
+ <rect width="1000" height="560" fill="url(#sky)"/>
+ <circle cx="640" cy="110" r="46" fill="#fff4b8"/><circle cx="640" cy="110" r="70" fill="#fff4b8" opacity=".3"/>
+ <g fill="#fff" opacity=".9"><ellipse cx="330" cy="90" rx="70" ry="22"/><ellipse cx="370" cy="76" rx="44" ry="24"/><ellipse cx="80" cy="120" rx="60" ry="18"/><ellipse cx="920" cy="70" rx="64" ry="20"/><ellipse cx="760" cy="160" rx="50" ry="14"/></g>
+ <path d="M-10 330 L80 210 L170 300 L300 160 L420 290 L520 200 L640 310 L760 180 L880 280 L960 220 L1010 300 L1010 340 L-10 340Z" fill="#7d8fd6"/>
+ <path d="M300 160 L340 205 L320 200 L300 215 L280 200 L262 206Z M760 180 L795 222 L776 216 L758 230 L742 216 L726 220Z" fill="#fff"/>
+ <path d="M-10 340 L120 270 L260 330 L400 260 L560 330 L700 270 L860 330 L1010 280 L1010 350 L-10 350Z" fill="#5b8d6a"/>
+ <rect x="0" y="330" width="1000" height="150" fill="url(#lake)"/>
+ <g stroke="#bfe6ff" stroke-width="4" opacity=".6" stroke-linecap="round"><path d="M200 370h80M520 400h120M700 360h60M330 430h90M820 420h80M60 390h70"/></g>
+ <ellipse cx="640" cy="350" rx="30" ry="6" fill="#fff4b8" opacity=".6"/>
+ <!-- sol kenar (genişletmede görünür): orman ve kulübe -->
+ <g><g fill="#2f6b3f"><path d="M20 340 l26-80 26 80z"/><path d="M60 345 l30-96 30 96z"/><path d="M110 340 l24-70 24 70z"/><path d="M-10 345 l22-66 22 66z"/></g>
+  <rect x="120" y="300" width="50" height="40" fill="#b56a3c"/><path d="M114 302 l31-28 31 28z" fill="#8a3f22"/><rect x="138" y="316" width="14" height="24" fill="#5a2c16"/></g>
+ <!-- sağ kenar: iskele ve deniz feneri -->
+ <g><rect x="850" y="250" width="34" height="90" fill="#fff"/><rect x="850" y="270" width="34" height="14" fill="#ef4444"/><rect x="850" y="306" width="34" height="14" fill="#ef4444"/>
+  <path d="M845 250 l22-26 22 26z" fill="#ef4444"/><circle cx="867" cy="240" r="7" fill="#ffd43b"/>
+  <rect x="880" y="400" width="130" height="10" fill="#8a5a3a"/><g fill="#6a4228"><rect x="900" y="400" width="8" height="40"/><rect x="950" y="400" width="8" height="40"/><rect x="995" y="400" width="8" height="40"/></g></g>
+ <path d="M-10 470 Q250 440 500 466 T1010 460 L1010 570 L-10 570Z" fill="url(#mead)"/>
+ <g>${[60,140,230,300,560,620,700,780,860,940,520,250].map((x,i)=>`<circle cx="${x}" cy="${505+(i%3)*14}" r="6" fill="${['#ff5fa2','#ffd43b','#fff'][i%3]}"/>`).join('')}</g>
+ <g id="gen"></g>
+ <g id="cone" style="transition:opacity 1s">
+  <path d="M410 520 L440 420 L470 520Z" fill="#ff7a1a"/><rect x="422" y="455" width="36" height="12" fill="#fff"/><rect x="430" y="430" width="20" height="9" fill="#fff"/><rect x="398" y="516" width="84" height="12" rx="3" fill="#e05a00"/>
+ </g>
+ <g id="bag" style="transition:opacity 1s">
+  <path d="M352 524 C336 486 352 456 382 452 C410 456 420 486 408 524Z" fill="#2b2b33"/><path d="M372 452 l6-16 8 16" fill="#2b2b33"/><path d="M362 470 Q380 480 398 470" stroke="#55555f" stroke-width="3" fill="none"/>
+ </g></svg>`;}
+function portraitSVG(){return `<svg class="photo" viewBox="0 0 1000 560" preserveAspectRatio="none">
+ <g id="bgG">${BG.messy}</g>
+ <g id="subj">
+  <path d="M330 560 Q340 420 500 400 Q660 420 670 560Z" fill="#2f8fff"/><path d="M450 404 L500 470 L550 404" fill="#1a64c8"/>
+  <path d="M420 470 h40 v90 h-40z M540 470 h40 v90 h-40z" fill="#1a64c8" opacity=".5"/>
+  <rect x="472" y="350" width="56" height="60" rx="18" fill="#c98a5e"/>
+  <ellipse cx="500" cy="290" rx="78" ry="88" fill="#d9a074"/>
+  <path d="M424 270 Q430 196 500 192 Q574 196 578 270 Q560 236 500 234 Q444 236 424 270Z" fill="#3b2418"/>
+  <path d="M410 250 Q414 150 500 146 Q588 150 592 250 L560 246 Q500 220 440 246Z" fill="#ff8a1f"/>
+  <path d="M440 200 h120 M430 226 h140" stroke="#ffb15c" stroke-width="8" stroke-linecap="round"/>
+  <path d="M424 250 Q420 300 452 330 M576 250 Q580 300 548 330" stroke="#1c1d3a" stroke-width="5" fill="none"/>
+  <ellipse cx="470" cy="292" rx="9" ry="11" fill="#1c1d3a"/><ellipse cx="530" cy="292" rx="9" ry="11" fill="#1c1d3a"/>
+  <path d="M474 330 Q500 350 526 330" stroke="#8a2b35" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="452" cy="318" rx="12" ry="7" fill="#ff8fa0" opacity=".5"/><ellipse cx="548" cy="318" rx="12" ry="7" fill="#ff8fa0" opacity=".5"/>
+ </g></svg>`;}
+const BG={
+ messy:`<rect width="1000" height="560" fill="#9a9aa2"/><rect y="420" width="1000" height="140" fill="#7a7a82"/>
+  <g fill="#b88a5a" stroke="#8a6238" stroke-width="3"><rect x="120" y="300" width="130" height="120"/><rect x="150" y="210" width="100" height="90"/><rect x="760" y="320" width="150" height="100"/></g>
+  <path d="M640 80 L700 420 M720 80 L660 420 M650 140h60 M656 200h52 M662 260h40 M670 320h30" stroke="#c94" stroke-width="8"/>
+  <path d="M0 120 Q200 160 300 100 T600 140 T1000 90" stroke="#333" stroke-width="5" fill="none"/><path d="M0 180 Q260 220 420 170" stroke="#555" stroke-width="4" fill="none"/>
+  <rect x="300" y="60" width="90" height="70" fill="#d8d8de"/><rect x="820" y="140" width="110" height="80" fill="#c9c9d2"/>`,
+ beach:`<defs><linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset=".55" stop-color="#ffc56b"/><stop offset="1" stop-color="#ffe3a3"/></linearGradient></defs>
+  <rect width="1000" height="560" fill="url(#bs)"/><circle cx="500" cy="300" r="90" fill="#fff1b0" opacity=".9"/><rect y="300" width="1000" height="130" fill="#3d7fc4"/>
+  <g stroke="#ffd98a" stroke-width="5" opacity=".8"><path d="M420 330h160M450 360h100M470 390h60"/></g><path d="M0 430 Q500 400 1000 430 V560 H0Z" fill="#f2cf8d"/>
+  <path d="M140 430 Q150 300 120 220" stroke="#6a4228" stroke-width="14" fill="none"/><g fill="#2f8f4f"><path d="M120 220 q-70 0 -100 40 q60 -20 100 -40z"/><path d="M120 220 q60 -20 110 20 q-60 -10 -110 -20z"/><path d="M120 220 q-20 -60 -70 -70 q40 30 70 70z"/></g>`,
+ snow:`<rect width="1000" height="560" fill="#bfe1ff"/><path d="M0 380 L160 160 L300 330 L460 120 L620 330 L780 170 L1000 360 V560 H0Z" fill="#8aa6d6"/>
+  <path d="M160 160 L210 230 L180 220 L160 240 L140 222 L114 228Z M460 120 L515 196 L485 186 L460 206 L436 186 L404 196Z M780 170 L828 236 L800 228 L780 246 L760 228 L734 234Z" fill="#fff"/>
+  <path d="M0 440 Q500 390 1000 440 V560 H0Z" fill="#f4f9ff"/>${[60,200,330,690,820,940].map((x,i)=>`<path d="M${x} 450 l22-${60+(i%2)*20} 22 ${60+(i%2)*20}z" fill="#2f6b5a"/>`).join('')}
+  ${Array.from({length:40},(_,i)=>`<circle cx="${(i*97)%1000}" cy="${(i*53)%420}" r="4" fill="#fff"/>`).join('')}`,
+ park:`<rect width="1000" height="560" fill="#a8dcff"/><g fill="#c9d6ec"><rect x="40" y="120" width="90" height="300"/><rect x="150" y="60" width="110" height="360"/><rect x="760" y="90" width="100" height="330"/><rect x="880" y="160" width="90" height="260"/></g>
+  <g fill="#fff" opacity=".7">${Array.from({length:24},(_,i)=>`<rect x="${(i<12?160:770)+(i%3)*30}" y="${80+Math.floor((i%12)/3)*60}" width="18" height="30"/>`).join('')}</g>
+  <path d="M0 420 H1000 V560 H0Z" fill="#6cc04a"/><path d="M380 560 Q460 470 520 420 L560 420 Q520 480 520 560Z" fill="#e7d3a8"/>
+  ${[300,700,860,140].map(x=>`<rect x="${x-8}" y="330" width="16" height="100" fill="#7a4a2a"/><circle cx="${x}" cy="310" r="60" fill="#3fa34d"/><circle cx="${x-30}" cy="330" r="40" fill="#4cb85a"/>`).join('')}`,
+ space:`<rect width="1000" height="560" fill="#140d3a"/><circle cx="780" cy="160" r="90" fill="#7b5cff"/><ellipse cx="780" cy="160" rx="150" ry="24" fill="none" stroke="#ffd43b" stroke-width="8"/>
+  <circle cx="180" cy="420" r="60" fill="#ff5fa2" opacity=".85"/><path d="M0 300 Q500 200 1000 320" stroke="#5a3fd6" stroke-width="90" fill="none" opacity=".35"/>
+  ${Array.from({length:70},(_,i)=>`<circle cx="${(i*137)%1000}" cy="${(i*71)%560}" r="${1+i%3}" fill="#fff"/>`).join('')}`};
+const BG_NAMES={beach:'Gün batımında sahil',snow:'Karlı dağlar',park:'Şehir parkı',space:'Uzay ve gezegenler'};
+function genObj(kind,cx,cy,s){
+ if(kind==='boat')return `<g transform="translate(${cx} ${cy}) scale(${s})"><path d="M-60 10 L60 10 L42 34 L-42 34Z" fill="#b5502a"/><rect x="-3" y="-90" width="6" height="100" fill="#5a3a2a"/>
+  <path d="M3 -86 L54 4 L3 4Z" fill="#fff"/><path d="M-3 -70 L-44 4 L-3 4Z" fill="#ffd43b"/><path d="M-60 40 h120" stroke="#bfe6ff" stroke-width="4" opacity=".7"/></g>`;
+ if(kind==='swan')return `<g transform="translate(${cx} ${cy}) scale(${s})">${[[-35,0],[35,8]].map(([x,y])=>`<g transform="translate(${x} ${y})"><ellipse cx="0" cy="10" rx="30" ry="14" fill="#fff"/><path d="M18 6 Q30 -30 14 -40 Q4 -44 6 -34" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M4 -36 l-10 4 l10 3z" fill="#ff8a1f"/></g>`).join('')}<path d="M-70 28 h140" stroke="#bfe6ff" stroke-width="4" opacity=".7"/></g>`;
+ return `<g transform="translate(${cx} ${cy}) scale(${s})"><ellipse cx="0" cy="-40" rx="40" ry="48" fill="#ff5fa2"/><path d="M-14 -88 Q0 -40 -14 8 M14 -88 Q0 -40 14 8" stroke="#ffd43b" stroke-width="10" fill="none"/>
+  <path d="M-20 4 L-10 24 M20 4 L10 24" stroke="#5a3a2a" stroke-width="3"/><rect x="-12" y="22" width="24" height="18" rx="3" fill="#8a5a3a"/></g>`;}
+const PS_TOOLS=[{k:'move',i:'✥',n:'Taşıma'},{k:'remove',i:'🩹',n:'Kaldırma Aracı'},{k:'gfill',i:'✨',n:'Üretken Dolgu'},{k:'expand',i:'⛶',n:'Kırpma + Üretken Genişletme'},{k:'bg',i:'🖼️',n:'Arka Plan Oluştur'},{k:'brush',i:'🖌️',n:'Fırça'},{k:'text',i:'T',n:'Yazı'}];
+const PS_TASKS=[
+ {need:'remove',t:'Fotoğraftaki <b>çöp poşetini ve trafik konisini</b> ayrı ayrı kaldır.',feat:['Kaldırma Aracı (Remove Tool)','Her nesnenin üzerini ayrı ayrı fırçayla boya; yapay zekâ boyanan nesneyi siler ve boşluğu çevresiyle uyumlu biçimde doldurur.']},
+ {need:'gfill',t:'<b>Üretken Dolgu</b> ile göle bir yelkenli ekle: alanı seç, istemi yaz.',feat:['Üretken Dolgu (Generative Fill)','Seçtiğin alana metin istemiyle yeni içerik ekler, değiştirir ya da boş bırakırsan içeriği kaldırır. Her seferinde birkaç varyasyon üretir.']},
+ {need:'expand',t:'Fotoğrafı <b>Üretken Genişletme</b> ile yanlara doğru genişlet.',feat:['Üretken Genişletme (Generative Expand)','Kırpma aracıyla tuvali orijinal sınırların dışına büyüt; yapay zekâ yeni alanları sahneyle uyumlu biçimde doldurur.']},
+ {need:'bg',t:'Portre fotoğrafının <b>dağınık arka planını değiştir</b>.',feat:['Arka Plan Oluştur (Generate Background)','Konu otomatik seçilir (Konuyu Seç); arka plan, yazdığın isteme uygun yeni bir sahneyle değiştirilir. Işık ve renk uyumuna dikkat et!']}];
+const WRONG={move:'Taşıma aracı katmanları yalnızca yer değiştirir; yeni piksel üretmez.',brush:'Fırça elle boyama yapar. Yapay zekâ aracı değildir; nesneyi gerçekçi biçimde silemez.',text:'Yazı aracı metin ekler; bu görev için uygun değil.',
+ remove:'Kaldırma Aracı nesne silmek içindir; bu görevde yeni içerik oluşturman ya da tuvali değiştirmen gerekiyor.',gfill:'Üretken Dolgu güçlü bir araçtır ama bu görev için daha uygun, özel bir araç var.',
+ expand:'Üretken Genişletme tuvalin sınırlarını büyütür; bu görevde tuval boyutunu değiştirmiyoruz.',bg:'Arka Plan Oluştur, konunun arkasındaki sahneyi değiştirir; bu görev farklı.'};
+</script>
+
+<script>
+/* =========================================================
+   SAHNE 2 – PİKSEL TABANLI PROGRAM (uygulama arayüzü ve etkileşim)
+   ========================================================= */
+const s2={task:0,tool:null,fw:FW0,z:1,snaps:[],before:null,wrong:0,sel:null,busy:false,bgDone:false,layers:[]};
+const frame=$('#photoFrame'), art=$('#artboard'), ctxBar=$('#ctxBar');
+frame.style.height=PH+'px';
+const PS_ICON={
+ move:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+ remove:'<g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><rect x="9" y="8" width="6" height="8"/></g>',
+ gfill:'<rect x="3" y="4" width="14" height="14" stroke-dasharray="3 2.4"/><path d="M19 12.5l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1z" fill="currentColor"/>',
+ expand:'<path d="M6 2v16h16M2 6h16v16"/>',
+ bg:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9.5" r="1.6"/>',
+ brush:'<path d="M20.5 3.5c-3.5 2.5-7.5 6.5-10 10l2 2c3.5-2.5 7.5-6.5 10-10z"/><path d="M9.5 14.5c-2.5 0-4 1.5-4 3.5 0 1-1 1.8-2.5 2 2.5 1.5 6.5 1 7.5-1 .8-1.5.3-3-1-4.5z"/>',
+ text:'<path d="M5 5h14M12 5v15M9 20h6"/>'};
+const TOOL_SHORT={move:'Taşıma',remove:'Kaldırma',gfill:'Üretken Dolgu',expand:'Kırp + Genişlet',bg:'Arka Plan Oluştur',brush:'Fırça',text:'Yazı'};
+/* ---- katmanlar ---- */
+function thumb(t){
+ if(t==='land')return '<svg viewBox="0 0 56 40"><rect width="56" height="40" fill="#9CCBEB"/><path d="M0 24 L13 13 L22 19 L36 7 L56 21 V40 H0Z" fill="#5E8263"/><rect y="24" width="56" height="9" fill="#4F86B0"/><rect y="33" width="56" height="7" fill="#7CBF5C"/></svg>';
+ if(t==='portrait')return '<svg viewBox="0 0 56 40"><rect width="56" height="40" fill="#A3A3AA"/><path d="M14 40 Q16 28 28 26 Q40 28 42 40Z" fill="#2F8FFF"/><circle cx="28" cy="18" r="8" fill="#D9A074"/><path d="M19 15 Q20 7 28 7 Q37 7 37 15Z" fill="#FF8A1F"/></svg>';
+ if(t==='gen')return '<svg viewBox="0 0 56 40"><rect width="56" height="40" fill="#E6E6E6"/><path d="M0 0h8v8H0zM16 0h8v8h-8zM32 0h8v8h-8zM48 0h8v8h-8zM8 8h8v8H8zM24 8h8v8h-8zM40 8h8v8h-8zM0 16h8v8H0zM16 16h8v8h-8zM32 16h8v8h-8zM48 16h8v8h-8zM8 24h8v8H8zM24 24h8v8h-8zM40 24h8v8h-8zM0 32h8v8H0zM16 32h8v8h-8zM32 32h8v8h-8zM48 32h8v8h-8z" fill="#fff"/><path d="M28 9l2.6 6.4L37 18l-6.4 2.6L28 27l-2.6-6.4L19 18l6.4-2.6z" fill="#5F8F78"/></svg>';
+ return '<svg viewBox="0 0 56 40"><rect width="56" height="40" fill="#F2F2F2"/></svg>';}
+function renderLayers(){$('#layerList').innerHTML=s2.layers.map((l,i)=>`<div class="lyr ${i===0?'on':''}">${thumb(l.t)}<span>${l.n}</span></div>`).join('');}
+function addLayer(n,t,at=0){s2.layers.splice(at,0,{n,t});renderLayers();}
+function loadDoc(kind){s2.fw=FW0;frame.innerHTML=(kind==='land'?landscapeSVG():portraitSVG())+
+ `<div class="checker" id="chkL" style="left:0;width:0"></div><div class="checker" id="chkR" style="right:0;width:0"></div><svg id="overlay" preserveAspectRatio="none"></svg>`;
+ $('#docName').textContent=kind==='land'?'gol_manzarasi.jpg':'portre_ogrenci.jpg';
+ s2.layers=kind==='land'?[{n:'Göl manzarası',t:'land'},{n:'Arka plan',t:'white'}]:[{n:'Portre',t:'portrait'},{n:'Arka plan',t:'white'}];renderLayers();layout();}
+['L','R'].forEach(sd=>{const h=document.createElement('div');h.className='handle';h.id='hd'+sd;art.appendChild(h);});
+function layout(){const z=s2.z;frame.style.width=s2.fw+'px';frame.style.transform=`scale(${z})`;const svg=$('svg.photo',frame);if(!svg)return;svg.style.width=PW+'px';svg.style.height=PH+'px';svg.style.left=(-(PW-s2.fw)/2)+'px';
+ const ov=$('#overlay');ov.setAttribute('viewBox',`${(PW-s2.fw)/2/K} 0 ${s2.fw/K} 560`);ov.style.width='100%';ov.style.height='100%';
+ const ext=(s2.fw-FW0)/2;$('#chkL').style.width=ext+'px';$('#chkR').style.width=ext+'px';
+ const cx=art.offsetWidth/2;$('#hdL').style.left=(cx-s2.fw*z/2-17)+'px';$('#hdR').style.left=(cx+s2.fw*z/2-17)+'px';}
+function toPhoto(e){const p=rel(e,frame);return{x:(p.x/s2.z+(PW-s2.fw)/2)/K,y:p.y/s2.z/K};}
+function snap(){const svg=$('svg.photo',frame);return{html:svg.outerHTML.replace(/ id="(gen|junk|bgG|subj|cone|bag)"/g,''),fw:s2.fw};}
+function ctx(html){ctxBar.innerHTML=html;ctxBar.classList.add('show');}
+function hideCtx(){ctxBar.classList.remove('show');}
+$('#pZoom').oninput=e=>{s2.z=+e.target.value/100;$('#zoomVal').textContent=e.target.value+'%';layout();};
+/* --- araç çubuğu ve görev listesi --- */
+$('#psTools').innerHTML=PS_TOOLS.map(t=>`<button class="tool" data-k="${t.k}" title="${t.n}" aria-label="${t.n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PS_ICON[t.k]}</svg><small>${TOOL_SHORT[t.k]}</small></button>`).join('');
+$$('#psTools .tool').forEach(b=>b.onclick=()=>pickTool(b.dataset.k,b));
+function renderTasks(){$('#psTaskList').innerHTML=PS_TASKS.map((t,i)=>`<div class="task ${i<s2.task?'ok':i===s2.task?'cur':''}"><span class="st">${i<s2.task?'✓':i+1}</span><span>${t.t}</span></div>`).join('');
+ const f=PS_TASKS[Math.min(s2.task,3)].feat;$('#psFeat').innerHTML=`<b>✨ ${f[0]}</b>${f[1]}`;}
+function pickTool(k,btn){if(s2.busy)return;if(s2.task>3){toast('Tüm görevleri tamamladın! İstersen arka planı başka sahnelerle de deneyebilirsin.','info');return;}
+ const need=PS_TASKS[s2.task].need;sfx.click();
+ if(k!==need){s2.wrong++;btn.classList.remove('shake');void btn.offsetWidth;btn.classList.add('shake');sfx.bad();
+  toast(`<b>${PS_TOOLS.find(t=>t.k===k).n}</b> bu görev için uygun değil. ${WRONG[k]}${s2.wrong>=2?' <br>💡 İpucu: Sarı çerçeveli araca bak.':''}`,'bad');
+  if(s2.wrong>=2)$(`#psTools .tool[data-k="${need}"]`).classList.add('need');return;}
+ if(s2.tool===k)return;
+ $$('#psTools .tool').forEach(t=>t.classList.remove('sel','need'));btn.classList.add('sel');s2.tool=k;s2.wrong=0;s2.before=snap();sfx.good();
+ toast(`Doğru seçim! <b>${PS_TOOLS.find(t=>t.k===k).n}</b> bu iş için tasarlandı.`,'good',2400);
+ ({remove:startRemove,gfill:startFill,expand:startExpand,bg:startBg})[k]();}
+function finishTask(msg){const i=s2.task;s2.snaps[i]={b:s2.before,a:snap(),name:PS_TASKS[i].feat[0]};s2.task++;s2.tool=null;hideCtx();
+ $$('#psTools .tool').forEach(t=>t.classList.remove('sel'));const ov=$('#overlay');ov.innerHTML='';ov.onpointerdown=ov.onpointermove=ov.onpointerup=ov.onpointercancel=null;
+ addXP(15,frame);sfx.magic();renderTasks();$('#cmpBtn').disabled=false;$('#toolHint').textContent='Bir araç seç';
+ setTimeout(()=>openCompare(i,msg),900);}
+/* --- Görev 1: Kaldırma Aracı (çöp poşeti ve trafik konisi ayrı ayrı) --- */
+function startRemove(){$('#toolHint').textContent='Kaldırma Aracı: kaldırılacak nesnenin üzerini boya';
+ say('Kaldırma Aracı ile <b>çöp poşetini</b> ve <b>trafik konisini</b> ayrı ayrı boya. Bir nesnenin büyük kısmını boyayıp bıraktığında yapay zekâ yalnızca o nesneyi kaldırır.','s2_remove');
+ const ov=$('#overlay');ov.innerHTML='<g data-o="bag"></g><g data-o="cone"></g>';
+ const O={bag:{n:'Çöp poşeti',c:[380,490],cells:[],done:false},cone:{n:'Trafik konisi',c:[440,478],cells:[],done:false}};
+ for(let x=336;x<=486;x+=8)for(let y=420;y<=528;y+=8){
+  if(y<=524&&((x-380)/36)**2+((y-490)/36)**2<=1)O.bag.cells.push({x,y,h:false});
+  if((y>=420&&y<=520&&Math.abs(x-440)<=(y-420)*.3+2)||(y>=516&&x>=398&&x<=482))O.cone.cells.push({x,y,h:false});}
+ const live=()=>Object.keys(O).filter(k=>!O[k].done),ratio=k=>O[k].cells.filter(c=>c.h).length/O[k].cells.length;
+ let down=false;
+ ov.onpointerdown=e=>{if(s2.busy)return;down=true;try{ov.setPointerCapture(e.pointerId);}catch(_){}paint(e);};
+ ov.onpointermove=e=>{if(down)paint(e);};
+ ov.onpointerup=ov.onpointercancel=()=>{if(!down)return;down=false;const ready=live().filter(k=>ratio(k)>=.6);
+  if(ready.length)doRemove(ready);
+  else{const part=live().filter(k=>ratio(k)>0);if(part.length)toast(part.map(k=>`${O[k].n}: %${Math.round(ratio(k)*100)}`).join(' · ')+' boyandı. Biraz daha boya!','info',2000);}};
+ function paint(e){const p=toPhoto(e),L=live();if(!L.length)return;
+  let k=L.reduce((a,b)=>Math.hypot(p.x-O[a].c[0],p.y-O[a].c[1])<=Math.hypot(p.x-O[b].c[0],p.y-O[b].c[1])?a:b);
+  $(`#overlay g[data-o="${k}"]`).insertAdjacentHTML('beforeend',`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="22" fill="rgba(255,70,140,.45)"/>`);
+  L.forEach(q=>O[q].cells.forEach(c=>{if(Math.hypot(c.x-p.x,c.y-p.y)<28)c.h=true;}));}
+ function doRemove(keys){s2.busy=true;
+  keys.forEach(k=>{const g=$(`#overlay g[data-o="${k}"]`);g.style.transition='opacity .6s';g.style.opacity=0;const el=$('#'+k);if(el)el.style.opacity=0;
+   sparkles(frame,(O[k].c[0]-(PW-s2.fw)/2/K)*K,O[k].c[1]*K,18);});
+  setTimeout(()=>{keys.forEach(k=>{O[k].done=true;const el=$('#'+k);if(el)el.remove();const g=$(`#overlay g[data-o="${k}"]`);g.innerHTML='';g.style.opacity=1;});
+   s2.busy=false;const left=live(),names=keys.map(k=>O[k].n).join(' ve ');
+   if(!left.length)finishTask('Çöp poşeti ve trafik konisi ayrı ayrı kaldırıldı; boşalan alanlar yapay zekâ tarafından çevreyle uyumlu biçimde dolduruldu.');
+   else{sfx.magic();const nx=O[left[0]].n.toLocaleLowerCase('tr');toast(`${names} kaldırıldı! Şimdi ${nx} üzerini boya.`,'good',2600);say('Harika! İlk nesne kaldırıldı ve yerini çevresiyle uyumlu çimen aldı. Şimdi <b>diğer nesnenin</b> üzerini boya.','s2_remove_one');}},1000);}}
+/* --- Görev 2: Üretken Dolgu --- */
+function startFill(){$('#toolHint').textContent='Seçim: göl üzerinde bir dikdörtgen çiz';
+ say('<b>Üretken Dolgu</b> için önce gölün üzerinde, teknenin duracağı yeri <b>sürükleyerek seç</b>. Sonra istemini yaz.','s2_fill');
+ const ov=$('#overlay');let st=null,rc=null;
+ ov.onpointerdown=e=>{if(s2.busy)return;hideCtx();try{ov.setPointerCapture(e.pointerId);}catch(_){}st=toPhoto(e);ov.innerHTML=`<rect class="ants" x="${st.x}" y="${st.y}" width="1" height="1"/>`;rc=ov.firstChild;};
+ ov.onpointermove=e=>{if(!st)return;const p=toPhoto(e);rc.setAttribute('x',Math.min(st.x,p.x));rc.setAttribute('y',Math.min(st.y,p.y));rc.setAttribute('width',Math.abs(p.x-st.x));rc.setAttribute('height',Math.abs(p.y-st.y));};
+ ov.onpointerup=e=>{if(!st)return;const p=toPhoto(e);const s={x:Math.min(st.x,p.x),y:Math.min(st.y,p.y),w:Math.abs(p.x-st.x),h:Math.abs(p.y-st.y)};st=null;
+  if(s.w<50||s.h<40){ov.innerHTML='';toast('Seçim çok küçük. Daha büyük bir alan sürükle.','info',2000);return;}
+  s2.sel=s;ctx(`<input id="gfIn" placeholder="İstem yaz… örn: beyaz yelkenli tekne" maxlength="60"><button class="chip" data-p="beyaz yelkenli tekne">⛵ yelkenli tekne</button><button class="chip" data-p="iki beyaz kuğu">🦢 kuğu</button><button class="chip" data-p="sıcak hava balonu">🎈 balon</button><button class="btn ps" id="gfGo">✨ Oluştur</button>`);
+  $$('#ctxBar .chip').forEach(c=>c.onclick=()=>{$('#gfIn').value=c.dataset.p;});$('#gfGo').onclick=genFill;};}
+function genFill(){const q=$('#gfIn').value.trim().toLocaleLowerCase('tr');const s=s2.sel;
+ if(!q){toast('İstem boş bırakılırsa Üretken Dolgu seçili alanı <b>temizler</b>. Bu görevde bir yelkenli eklemek istiyoruz; istem yaz.','info');return;}
+ let kind=/tekne|yelken|gemi|kayık|sandal/.test(q)?'boat':/kuğu|ördek|kuş/.test(q)?'swan':/balon/.test(q)?'balloon':null;
+ if(!kind){toast('Yapay zekâ istemini anlayamadı 🤔 Daha açık yaz: örn. “beyaz yelkenli tekne”.','info');return;}
+ const cy=s.y+s.h/2;if(kind!=='balloon'&&(cy<300||cy>490)){toast('Seçimin gölün üzerinde değil. Tekne suyun üzerinde olmalı; yeniden seç.','bad');sfx.bad();return;}
+ s2.busy=true;hideCtx();const ov=$('#overlay');ov.innerHTML=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" fill="#fff" opacity=".6"><animate attributeName="opacity" values=".2;.8;.2" dur=".6s" repeatCount="indefinite"/></rect>`;
+ setTimeout(()=>{ov.innerHTML='';const sc=Math.max(.45,Math.min(1.4,Math.min(s.w,s.h)/120));$('#gen').insertAdjacentHTML('beforeend',genObj(kind,s.x+s.w/2,s.y+s.h*.62,sc));
+  sparkles(frame,(s.x+s.w/2-(PW-s2.fw)/2/K)*K,(s.y+s.h/2)*K);s2.busy=false;
+  addLayer('Üretken Katman · '+({boat:'yelkenli',swan:'kuğu',balloon:'balon'})[kind],'gen');
+  if(kind==='boat')finishTask('Seçili alana, istemine uygun bir yelkenli eklendi. Işık ve yansımalar sahneyle uyumlu! Sonuç ayrı bir üretken katmanda duruyor.');
+  else{toast(`İstemin “${q}” olduğu için yapay zekâ ${kind==='swan'?'kuğu':'balon'} üretti. <b>İstem sonucu belirler!</b> Görev yelkenli istiyor: yeni bir alan seç ve istemi düzelt.`,'info',6000);}},1200);}
+/* --- Görev 3: Üretken Genişletme --- */
+function startExpand(){$('#toolHint').textContent='Kenarlardaki tutamaçları dışa sürükle';
+ say('Kırpma aracıyla tuvalin <b>kenar tutamaçlarını dışarı sürükle</b>. Damalı alanlar boş piksellerdir; yapay zekâ onları dolduracak.','s2_expand');
+ $$('.handle').forEach(h=>h.style.display='block');layout();
+ ctx(`<input id="exIn" placeholder="İstem (isteğe bağlı) örn: çam ormanı" maxlength="60"><button class="chip" id="exMax">↔ En geniş</button><button class="btn ps" id="exGo">✨ Oluştur</button>`);
+ $('#exMax').onclick=()=>{s2.fw=PW;layout();};$('#exGo').onclick=genExpand;}
+$$('.handle').forEach(h=>{h.onpointerdown=e=>{e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch(_){}const sx=toStage(e).x,sw=s2.fw,side=h.id==='hdR'?1:-1;frame.classList.add('dragging');
+ h.onpointermove=ev=>{const dx=(toStage(ev).x-sx)*side/s2.z;s2.fw=Math.round(Math.max(FW0,Math.min(PW,sw+2*dx)));layout();};
+ h.onpointerup=()=>{h.onpointermove=null;frame.classList.remove('dragging');};};});
+function genExpand(){if(s2.fw<FW0+90){toast('Önce tutamaçları sürükleyerek tuvali genişlet (ya da “En geniş” düğmesine bas).','info');return;}
+ s2.busy=true;hideCtx();$$('.handle').forEach(h=>h.style.display='none');['#chkL','#chkR'].forEach(c=>$(c).classList.add('gen'));
+ setTimeout(()=>{['#chkL','#chkR'].forEach(c=>{$(c).style.opacity=0;});sparkles(frame,20,PH/2);sparkles(frame,s2.fw-20,PH/2);
+  setTimeout(()=>{['#chkL','#chkR'].forEach(c=>{const el=$(c);el.classList.remove('gen');el.style.width=0;el.style.opacity='';});s2.busy=false;addLayer('Üretken Genişletme','gen');
+   finishTask('Tuval genişledi! Yapay zekâ sol tarafa orman ve kulübe, sağ tarafa deniz feneri ve iskele ekledi.');},1000);},1300);}
+/* --- Görev 4: Arka Plan Oluştur --- */
+function startBg(){$('#toolHint').textContent='Konu seçiliyor…';s2.busy=true;
+ const ov=$('#overlay');ov.innerHTML=`<path class="ants" d="M330 560 Q340 420 470 405 L472 362 Q418 330 410 250 Q414 146 500 144 Q590 146 592 250 Q582 330 528 362 L530 405 Q660 420 670 560Z"/>`;
+ say('Piksel tabanlı program önce <b>Konuyu Seç</b> ile öğrenciyi otomatik olarak seçti. Şimdi yeni arka plan için bir <b>istem</b> seç ya da yaz.','s2_bg');
+ setTimeout(()=>{s2.busy=false;$('#toolHint').textContent='Konu seçildi ✓ İstem yaz';bgCtx();},900);}
+function bgCtx(){ctx(`<input id="bgIn" placeholder="örn: gün batımında sahil" maxlength="60">${Object.entries(BG_NAMES).map(([k,v])=>`<button class="chip" data-p="${v.toLocaleLowerCase('tr')}">${v}</button>`).join('')}<button class="btn ps" id="bgGo">✨ Oluştur</button>`);
+ $$('#ctxBar .chip').forEach(c=>c.onclick=()=>{$('#bgIn').value=c.dataset.p;});$('#bgGo').onclick=genBg;}
+function genBg(){const q=$('#bgIn').value.trim().toLocaleLowerCase('tr');
+ const key=/sahil|deniz|plaj|gün batımı/.test(q)?'beach':/kar|dağ|kış/.test(q)?'snow':/park|şehir|ağaç/.test(q)?'park':/uzay|yıldız|gezegen|galaksi/.test(q)?'space':null;
+ if(!key){toast('İstem anlaşılamadı. Bir mekân tarif et: “karlı dağlar”, “şehir parkı” gibi.','info');return;}
+ s2.busy=true;const g=$('#bgG');g.style.transition='opacity .5s';g.style.opacity=.15;
+ setTimeout(()=>{g.innerHTML=BG[key];g.style.opacity=1;s2.busy=false;sparkles(frame,60,80);sparkles(frame,s2.fw-60,80);
+  const ln='Oluşturulan arka plan · '+BG_NAMES[key],ex=s2.layers.find(l=>l.n.startsWith('Oluşturulan arka plan'));if(ex){ex.n=ln;renderLayers();}else addLayer(ln,'gen',1);
+  if(!s2.bgDone){s2.bgDone=true;$('#overlay').innerHTML='';finishTask(`Arka plan “${BG_NAMES[key]}” ile değiştirildi. Konu (öğrenci) hiç bozulmadı!`);}
+  else{sfx.magic();toast(`Yeni arka plan: <b>${BG_NAMES[key]}</b>. Hangisi portreye daha uygun?`,'good',2500);}},900);}
+/* --- Öncesi / Sonrası karşılaştırma --- */
+function sideHTML(s){return `<div style="position:relative;width:${s.fw}px;height:${PH}px;overflow:hidden;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)">${s.html}</div>`;}
+function openCompare(i,msg){const items=s2.snaps.map((s,k)=>s?`<button class="chip ${k===i?'on':''}" data-k="${k}">${k+1}. ${s.name.split(' (')[0]}</button>`:'').join('');
+ const s=s2.snaps[i];const last=s2.task>3;
+ modal(`<h2>🔁 Öncesi / Sonrası: ${s.name}</h2><p class="lead" style="margin-bottom:12px">${msg||'Kaydırıcıyı sürükleyerek iki görüntüyü karşılaştır.'}</p>
+  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">${items}</div>
+  <div class="cmpWrap" id="cmpW"><div class="side after">${sideHTML(s.a)}</div><div class="side before" id="cmpB">${sideHTML(s.b)}</div><div class="cmpLine" id="cmpL"></div><span class="tagL">ÖNCESİ</span><span class="tagR">SONRASI</span></div>
+  <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:18px"><button class="btn ok" data-close>${last?'Harika! Laboratuvarı bitir':'Sonraki göreve geç ▶'}</button></div>`);
+ $$('#modalBox .chip').forEach(c=>c.onclick=()=>openCompare(+c.dataset.k));
+ const w=$('#cmpW');const setP=e=>{const p=rel(e,w);const pc=Math.max(0,Math.min(100,p.x/10));$('#cmpB').style.clipPath=`inset(0 ${100-pc}% 0 0)`;$('#cmpL').style.left=pc+'%';};
+ w.onpointerdown=e=>{try{w.setPointerCapture(e.pointerId);}catch(_){}setP(e);w.onpointermove=setP;};w.onpointerup=()=>{w.onpointermove=null;};
+ if(msg)afterCompare(i);}
+function afterCompare(i){if(i===2&&s2.task===3){setTimeout(()=>{loadDoc('portrait');say('Son görev: Bu <b>portre fotoğrafının</b> arka planı çok dağınık. Uygun aracı seçip yeni bir arka plan oluştur.','s2_portrait');},400);}
+ else if(s2.task>3&&!S.done[2]){complete(2);confetti();sfx.win();s2next.classList.add('pulse');
+  say('Tebrikler! Piksel tabanlı programın dört yapay zekâ özelliğini kullandın: <b>Kaldırma Aracı, Üretken Dolgu, Üretken Genişletme</b> ve <b>Arka Plan Oluştur</b>. Unutma: yapay zekâ sonucunu her zaman eleştirel gözle kontrol etmeliyiz.','s2_done');}
+ else if(s2.task<=3){const n=PS_TASKS[s2.task];say(`Sıradaki görev: ${n.t} Önce doğru aracı seç.`,'s2_next'+s2.task);}}
+$('#cmpBtn').onclick=()=>{const k=s2.snaps.length-1;if(k>=0)openCompare(k);};
+const s2next=navButtons('s2',2);
+let s2init=false;
+ENTER[2]=()=>{if(!s2init){s2init=true;loadDoc('land');renderTasks();}else layout();
+ if(s2.task===0)say('Piksel tabanlı program laboratuvarına hoş geldin! Bu göl fotoğrafında bazı sorunlar var. Sağdaki görevleri sırayla yap. İlk görev: <b>çöp poşetini ve trafik konisini kaldır</b>. Soldaki araç çubuğundan doğru aracı seç.','s2_welcome');
+ else if(s2.task<=3)say(`Kaldığın yerden devam: ${PS_TASKS[s2.task].t}`,'s2_resume'+s2.task);else say('Piksel tabanlı program görevlerini tamamladın. İstersen öncesi ve sonrası karşılaştırmalarına tekrar bakabilirsin.','s2_revisit');};
+</script>
+
+<script>
+/* =========================================================
+   SAHNE 3 – VEKTÖREL TABANLI PROGRAM (uygulama arayüzü)
+   ========================================================= */
+const AI_FEATS=[
+ {i:'🔤',n:'Metinden Vektör Grafiğe',e:'Text to Vector Graphic',d:'Yazdığın istemden <b>düzenlenebilir vektör</b> grafikler üretir. İçerik türü seçilir: <b>Sahne, Konu</b> veya <b>Simge</b>. Sonuçlar sonsuz ölçeklenir.'},
+ {i:'🎨',n:'Üretken Yeniden Renklendirme',e:'Generative Recolor',d:'Vektör çizimin renklerini metin istemiyle (örn. “sonbahar yaprakları”) yeniden renklendirir; farklı paletleri saniyeler içinde denersin.'},
+ {i:'⬠',n:'Üretken Şekil Dolgusu',e:'Generative Shape Fill',d:'Çizdiğin basit bir şeklin (daire, kalkan…) içini istemine uygun ayrıntılı vektör çizimle doldurur.'},
+ {i:'▦',n:'Metinden Desene',e:'Text to Pattern',d:'İstemle tekrarlayan, düzenlenebilir <b>vektör desenler</b> oluşturur; ambalaj ve tekstil için idealdir.'}];
+const s3={o:{tur:null,nesne:null,renk:null,stil:null,detay:'orta'},sw:'mo',swPicked:false,gen:false,vars:null,pick:-1,palOver:null,rc:0,featSeen:{0:1},done:false,tool:'select',picked1:false};
+const TUR_N={sahne:'Sahne',konu:'Konu',simge:'Simge'},DET=['az','orta','yuksek'],DET_N={az:'Az',orta:'Orta',yuksek:'Yüksek'};
+const PAL={mo:['#4F8FC0','#E8813A','#1F2A33'],ys:['#3F9A5C','#E0B33A','#1E3326'],kl:['#C8463C','#2D4C7C','#1B2230'],mt:['#7A5CC4','#2AA59A','#2A2140']};
+const PAL_N={mo:'Mavi-turuncu',ys:'Yeşil-sarı',kl:'Kırmızı-lacivert',mt:'Mor-turkuaz'};
+const VNAMES=['A · Çizgi simge','B · Dengeli simge','C · Kalın simge'];
+const V_TOOLS=[
+ {k:'select',n:'Seçim',i:'<path d="M5 3l14 8-6.5 1.8L9 19z"/>'},
+ {k:'direct',n:'Doğrudan Seçim',i:'<path d="M5 19L9 7h8"/><rect x="2.5" y="16.5" width="5" height="5"/><rect x="6.5" y="4.5" width="5" height="5"/><rect x="16" y="4.5" width="5" height="5"/>'},
+ {k:'pen',n:'Kalem',i:'<path d="M4 20l3.5-9L15 4l5 5-7.5 7.5z"/><circle cx="12" cy="12" r="1.5"/><path d="M4 20l6.9-6.9"/>'},
+ {k:'rect',n:'Dikdörtgen',i:'<rect x="4" y="4" width="16" height="16"/>'},
+ {k:'ellipse',n:'Elips',i:'<circle cx="12" cy="12" r="8"/>'},
+ {k:'text',n:'Yazı',i:'<path d="M5 5h14M12 5v15M9 20h6"/>'}];
+const TOOL_STATUS={select:'Seçim aracı',direct:'Doğrudan Seçim: bağlantı noktaları ve tutamaçlar',pen:'Kalem aracı',rect:'Dikdörtgen aracı',ellipse:'Elips aracı',text:'Yazı aracı'};
+
+/* ---- bisiklet simgesi üretici (SVG, 240×160 birim) ---- */
+function bikeArt(o,v,pal){
+ const [c1,c2,c3]=pal,st=o.stil||'min',dt=o.detay||'orta',ob=o.nesne||'bisiklet',tur=o.tur||'simge';
+ const W=[{w:3,f:3,b:3},{w:7,f:6,b:5},{w:13,f:9,b:7}][v],outline=v===0||st==='cizgi',a1=v===0?c3:c1,a2=v===0?c3:c2,thin=Math.max(2,W.b-2);
+ const A=[],Hd=[];let g='';
+ const L=(d,col,w)=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const FILL=(d,col)=>outline?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${thin}" stroke-linejoin="round"/>`:`<path d="${d}" fill="${col}"/>`;
+ const wheel=(cx,cy,r)=>{if(st==='geo'){const P=Array.from({length:8},(_,i)=>{const t=i*Math.PI/4+Math.PI/8;return[+(cx+r*Math.cos(t)).toFixed(1),+(cy+r*Math.sin(t)).toFixed(1)];});A.push(...P);
+   return `<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c3}" stroke-width="${W.w}" stroke-linejoin="round"/>`;}
+  const k=r*.5523;[[cx,cy-r,1,0],[cx+r,cy,0,1],[cx,cy+r,1,0],[cx-r,cy,0,1]].forEach(([x,y,hx,hy])=>{A.push([x,y]);Hd.push([x,y,x-hx*k,y-hy*k],[x,y,x+hx*k,y+hy*k]);});
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c3}" stroke-width="${W.w}"/>`;};
+ const spokes=(cx,cy,r,n)=>Array.from({length:n},(_,i)=>{const t=i*2*Math.PI/n;return `<line x1="${cx}" y1="${cy}" x2="${(cx+r*Math.cos(t)).toFixed(1)}" y2="${(cy+r*Math.sin(t)).toFixed(1)}" stroke="${c3}" stroke-width="1.2"/>`;}).join('');
+ const hub=(cx,cy)=>`<circle cx="${cx}" cy="${cy}" r="${v===2?6:5}" fill="${c3}"/>`+(v>0?`<circle cx="${cx}" cy="${cy}" r="2" fill="#FAF9F6"/>`:'');
+ let bb;
+ if(ob==='teker'){const cx=120,cy=92,r=44;
+  const wl='M80 80 C50 72 34 50 40 36 C52 52 62 58 76 64 C58 50 56 34 64 24 C76 42 84 54 94 62Z',wr='M160 80 C190 72 206 50 200 36 C188 52 178 58 164 64 C182 50 184 34 176 24 C164 42 156 54 146 62Z';
+  g+=FILL(wl,a2)+FILL(wr,a2)+wheel(cx,cy,r);
+  if(dt!=='az')g+=spokes(cx,cy,r-W.w/2-1,dt==='yuksek'?12:6)+hub(cx,cy);
+  A.push([40,36],[64,24],[200,36],[176,24]);Hd.push([40,36,50,72],[200,36,190,72]);bb=[30,18,210,144];}
+ else{const R=[62,108],F=[178,108],B=[112,108],S=[98,60],H=[160,60],r=34;
+  if(dt==='yuksek')g+=L(`M${R[0]-r-6} ${R[1]} A${r+6} ${r+6} 0 0 1 ${R[0]} ${R[1]-r-6}`,c3,3)+L(`M${F[0]} ${F[1]-r-6} A${r+6} ${r+6} 0 0 1 ${F[0]+r+6} ${F[1]}`,c3,3);
+  g+=wheel(...R,r)+wheel(...F,r);
+  if(dt==='yuksek')g+=spokes(...R,r-W.w/2-1,10)+spokes(...F,r-W.w/2-1,10);
+  if(dt!=='az')g+=hub(...R)+hub(...F);
+  g+=L(`M${R} L${B} L${S} Z M${S} L${H} L${B} M${H} L${F}`,c3,W.f);
+  if(v>0&&dt!=='az'){const p=t=>[H[0]+(B[0]-H[0])*t,H[1]+(B[1]-H[1])*t].map(n=>n.toFixed(1));g+=L(`M${p(.32)} L${p(.52)}`,c1,W.f);}
+  g+=L(`M${S} L95,47`,c3,W.f);
+  g+=FILL('M80 45 C80 38 104 37 112 41 C113 46 92 49 80 45Z',a1);A.push([80,45],[112,41]);Hd.push([80,45,80,38],[112,41,104,37]);
+  g+=L(`M${H} L158,44`,c3,W.f)+L('M146 42 L162 42 C170 42 172 48 168 56',c3,W.b)+L('M139 42 L147 42',a2,W.b+(v===0?0:2));
+  A.push([146,42],[162,42],[168,56]);Hd.push([162,42,170,42],[168,56,172,48]);
+  g+=outline?`<circle cx="${B[0]}" cy="${B[1]}" r="9" fill="none" stroke="${a2}" stroke-width="${thin}"/>`:`<circle cx="${B[0]}" cy="${B[1]}" r="${v===2?11:9}" fill="${a2}"/>`;
+  g+=L(`M${B} L120,124`,c3,Math.max(3,W.f-2))+`<rect x="112" y="122" width="18" height="${v===2?6:4.5}" rx="2" fill="${c3}"/>`;
+  if(dt==='yuksek')g+=L(`M${R[0]},${R[1]-4} L${B[0]},${B[1]-9} M${R[0]},${R[1]+4} L${B[0]},${B[1]+9}`,c3,1.2)+L('M10 70 h18 M4 86 h20 M12 102 h12',a1,3);
+  A.push(R,B,S,H,F);bb=[dt==='yuksek'?2:22,36,dt==='yuksek'?222:220,146];
+  if(ob==='kisi'){g+=`<circle cx="124" cy="22" r="8" fill="${c3}"/>`+L('M100 42 L120 32 L144 42 M104 44 L118 76 L120 122',c3,Math.max(3,W.f-1));A.push([124,22],[120,32],[118,76]);bb[1]=12;}}
+ let bgs='',fg='',tx=0,ty=0,k=1;
+ if(tur==='sahne')bgs=`<rect width="240" height="160" fill="${c1}" opacity=".16"/><circle cx="206" cy="28" r="13" fill="${c2}" opacity=".85"/><path d="M0 130 L50 94 L90 118 L140 82 L190 114 L240 98 V160 H0Z" fill="${c3}" opacity=".16"/><rect y="146" width="240" height="14" fill="${c3}" opacity=".28"/>`;
+ if(tur==='konu')bgs=`<ellipse cx="120" cy="150" rx="96" ry="5" fill="${c3}" opacity=".15"/>`;
+ if(st==='retro'){k=.56;tx=120-120*k;ty=70-76*k;bgs+=`<circle cx="120" cy="80" r="76" fill="none" stroke="${c3}" stroke-width="4"/><circle cx="120" cy="80" r="68" fill="none" stroke="${c2}" stroke-width="2" stroke-dasharray="5 5"/>`;
+  fg=`<text x="120" y="133" text-anchor="middle" font-size="11" font-weight="900" fill="${c3}" font-family="Segoe UI,sans-serif" letter-spacing="1">BİSİKLET KULÜBÜ</text>`;}
+ const T=([x,y])=>[+(tx+k*x).toFixed(2),+(ty+k*y).toFixed(2)];
+ return {g:`${bgs}<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${k})">${g}</g>${fg}`,A:A.map(T),H:Hd.map(([x,y,hx,hy])=>[...T([x,y]),...T([hx,hy])]),bb:[...T([bb[0],bb[1]]),...T([bb[2],bb[3]])]};}
+
+/* ---- araç çubuğu ---- */
+$('#vTools').innerHTML=V_TOOLS.map(t=>`<button class="tool ${t.k==='select'?'sel':''}" data-k="${t.k}" title="${t.n}" aria-label="${t.n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.i}</svg><small>${t.n}</small></button>`).join('');
+$$('#vTools .tool').forEach(b=>b.onclick=()=>{const k=b.dataset.k;s3.tool=k;$$('#vTools .tool').forEach(x=>x.classList.toggle('sel',x===b));sfx.click();$('#vStatus').textContent=TOOL_STATUS[k];renderCanvas();
+ if(['pen','rect','ellipse','text'].includes(k))toast(`<b>${V_TOOLS.find(t=>t.k===k).n}</b> aracı elle çizim içindir. Bu görevde simgeyi sağdaki <b>Vektör Oluştur</b> paneliyle (Metinden Vektör Grafiğe) üretiyoruz.`,'info',3600);
+ else if(k==='direct'&&s3.pick<0)toast('Önce aşağıdan bir önizleme seç; bağlantı noktaları simgenin üzerinde görünür.','info',2600);});
+
+/* ---- İstem, içerik türü, ayrıntı, renkler ---- */
+$('#vSw').innerHTML=Object.keys(PAL).map(k=>`<button data-k="${k}" title="${PAL_N[k]}" aria-label="${PAL_N[k]}" class="${k==='mo'?'on':''}"><span style="background:${PAL[k][2]}"></span><span style="background:${PAL[k][1]}"></span><span style="background:${PAL[k][0]}"></span></button>`).join('');
+function setSw(k){s3.sw=k;$$('#vSw button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#vSwLbl').textContent=PAL_N[k];}
+$$('#vSw button').forEach(b=>b.onclick=()=>{s3.swPicked=true;setSw(b.dataset.k);sfx.click();updPrompt();});
+$$('#vTur button').forEach(b=>b.onclick=()=>{s3.o.tur=b.dataset.v;$$('#vTur button').forEach(x=>x.classList.toggle('on',x===b));sfx.click();updPrompt();});
+$('#vDet').oninput=e=>{s3.o.detay=DET[+e.target.value];$('#vDetLbl').textContent=DET_N[s3.o.detay];updPrompt();};
+$('#vPrompt').addEventListener('input',()=>updPrompt());
+function parsePrompt(t){t=t.toLocaleLowerCase('tr');return{
+ nesne:/bisikletli|süren|sürücü|kişi|insan/.test(t)?'kisi':/tekerlek|teker|kanat/.test(t)?'teker':/bisiklet/.test(t)?'bisiklet':null,
+ renk:/mavi/.test(t)&&/turuncu/.test(t)?'mo':/yeşil/.test(t)&&/sarı/.test(t)?'ys':/kırmızı/.test(t)&&/lacivert/.test(t)?'kl':/\bmor\b/.test(t)&&/turkuaz/.test(t)?'mt':null,
+ stil:/retro|rozet/.test(t)?'retro':/geometri/.test(t)?'geo':/çizgi|outline/.test(t)?'cizgi':/sade|minimal|düz renk/.test(t)?'min':null};}
+function updPrompt(){const txt=$('#vPrompt').value.trim(),p=parsePrompt(txt),o=s3.o;
+ o.nesne=p.nesne;o.stil=p.stil;if(p.renk&&p.renk!==s3.sw)setSw(p.renk);o.renk=p.renk||(s3.swPicked?s3.sw:null);
+ let q=['tur','nesne','renk','stil','detay'].filter(k=>o[k]).length;if(o.tur==='simge'&&o.detay!=='yuksek')q++;
+ $$('#qual i').forEach((x,i)=>x.classList.toggle('on',i<q));
+ let tip='💡 İsteminde <b>nesne, renk ve stil</b> olsun; sonra içerik türünü ve ayrıntıyı seç.';
+ if(txt&&!o.nesne)tip='💡 Ne çizileceğini yaz: örn. “bisiklet”, “bisiklet süren kişi”.';
+ else if(o.nesne&&!o.stil)tip='💡 Bir stil ekle: “sade”, “geometrik”, “çizgi” ya da “retro rozet”.';
+ else if(o.nesne&&!p.renk&&!s3.swPicked)tip='💡 İki renk yaz (örn. “mavi ve turuncu”) ya da aşağıdan bir renk paleti seç.';
+ if(o.tur&&o.tur!=='simge')tip=`⚠️ “${TUR_N[o.tur]}” türü bu brif için uygun mu? Kulüp için <b>simge</b> istendi.`;
+ else if(o.detay==='yuksek')tip='⚠️ Çok ayrıntılı simgeler küçük boyutta (rozet, profil fotoğrafı) okunaksızlaşabilir.';
+ else if(q>=6)tip='🌟 Harika istem! Tür, nesne, renk, stil ve ayrıntı net.';
+ $('#promptTip').innerHTML=tip;}
+updPrompt();
+
+/* ---- Önizlemeler ve çizim alanı ---- */
+const vPal=v=>(v===s3.pick&&s3.palOver)?s3.palOver:PAL[s3.vars.pal];
+function renderVars(){for(let v=0;v<3;v++){const el=$('#v'+v);el.className='vThumb'+(v===s3.pick?' pick':'');el.setAttribute('aria-pressed',v===s3.pick);
+ el.innerHTML=`<svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${bikeArt(s3.vars,v,vPal(v)).g}</svg><div class="vl">${VNAMES[v]}</div>`;}}
+function renderCanvas(){const svg=$('#vArt'),em=$('#vEmpty');
+ if(!s3.vars||s3.pick<0){svg.innerHTML='';em.hidden=false;em.innerHTML=s3.vars?'Aşağıdaki önizlemelerden birini seç;<br>simge burada açılacak.':'İstemini yaz ve <b>Oluştur</b>’a bas.<br>Seçtiğin önizleme burada açılır.';return;}
+ em.hidden=true;const a=bikeArt(s3.vars,s3.pick,vPal(s3.pick));let ov='';
+ if(s3.tool==='select'){const [x0,y0,x1,y1]=a.bb,m=4,X0=x0-m,Y0=y0-m,X1=x1+m,Y1=y1+m,mx=(X0+X1)/2,my=(Y0+Y1)/2;
+  ov=`<g id="vSel"><rect x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}" fill="none" stroke="#4A90C8" stroke-width=".7" stroke-dasharray="3 2"/>`+
+   [[X0,Y0],[mx,Y0],[X1,Y0],[X1,my],[X1,Y1],[mx,Y1],[X0,Y1],[X0,my]].map(([x,y])=>`<rect x="${x-1.6}" y="${y-1.6}" width="3.2" height="3.2" fill="#fff" stroke="#4A90C8" stroke-width=".6"/>`).join('')+'</g>';}
+ if(s3.tool==='direct'){ov='<g id="vAnch">'+a.H.map(([x,y,hx,hy])=>`<line x1="${x}" y1="${y}" x2="${hx}" y2="${hy}" stroke="#7A8F9C" stroke-width=".6"/><circle cx="${hx}" cy="${hy}" r="1.5" fill="#7A8F9C"/>`).join('')+
+  a.A.map(([x,y])=>`<rect class="anc" x="${x-1.9}" y="${y-1.9}" width="3.8" height="3.8" fill="#7FC4A0" stroke="#1F2A33" stroke-width=".6"/>`).join('')+'</g>';}
+ svg.innerHTML=a.g+ov;}
+$('#genBtn').onclick=()=>{const o=s3.o;if(!o.tur||!o.nesne){toast('İsteminde en azından <b>nesneyi</b> yazmalı (örn. “bisiklet”) ve <b>içerik türünü</b> seçmelisin. Belirsiz istemler, belirsiz sonuçlar üretir!','info');sfx.bad();return;}
+ sfx.magic();for(let v=0;v<3;v++){const el=$('#v'+v);el.className='vThumb loading';el.innerHTML='Oluşturuluyor…';}
+ s3.pick=-1;s3.palOver=null;$('#recolorBtn').disabled=true;$('#reasonOpen').disabled=true;s3.vars=null;renderCanvas();$('#vEmpty').innerHTML='Vektör grafik oluşturuluyor…';
+ setTimeout(()=>{s3.vars={...o,pal:o.renk||s3.sw||'mo'};renderVars();renderCanvas();if(!s3.gen){s3.gen=true;addXP(10,$('#genBtn'));}
+  const miss=['renk','stil'].filter(k=>!o[k]).length;
+  say(miss?`Üç önizleme oluştu. İsteminde bazı öğeler eksikti; yapay zekâ bu kısımları kendisi tahmin etti. Daha net bir istemle daha kontrollü sonuç alırsın.`:'Üç farklı vektör önizlemesi oluştu! Hepsini incele: hangisi <b>küçük boyutta okunaklı</b>, kulübü en iyi hangisi temsil ediyor? Birini seç; simge çizim alanında açılacak.',miss?'s3_gen_miss':'s3_gen_ok');},1000);};
+function pickVar(v){if(!s3.vars)return;s3.pick=v;s3.palOver=null;renderVars();renderCanvas();sfx.click();$('#recolorBtn').disabled=false;$('#reasonOpen').disabled=false;
+ if(!s3.picked1){s3.picked1=true;say(`Seçtiğin önizleme çizim alanında açıldı. Soldaki <b>Doğrudan Seçim</b> aracıyla simgenin bağlantı noktalarını ve tutamaçlarını görebilirsin. Karar verince <b>Gerekçelendir</b> düğmesine bas.`,'s3_pick');}}
+[0,1,2].forEach(v=>{const el=$('#v'+v);el.onclick=()=>pickVar(v);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickVar(v);}};});
+const RECOL=[['sonbahar yaprakları',['#C2410C','#E0A526','#422006']],['okyanus derinlikleri',['#0E7490','#22B8D3','#083344']],['neon gece',['#DB2777','#84CC16','#1E1B4B']],['okul renkleri',['#5F8F78','#E0B33A','#27333A']]];
+$('#recolorBtn').onclick=()=>{if(s3.pick<0)return;const [n,p]=RECOL[s3.rc%RECOL.length];s3.rc++;s3.palOver=p;renderVars();renderCanvas();sfx.magic();
+ toast(`🎨 Üretken Yeniden Renklendirme · istem: “${n}”. Şekiller aynı kaldı, yalnızca renkler değişti.`,'good',2800);if(s3.rc===1)addXP(5,$('#recolorBtn'));};
+
+/* ---- YZ özellikleri penceresi ---- */
+function featLabel(){$('#featBtn').textContent=`✨ YZ özellikleri · ${Object.keys(s3.featSeen).length}/4`;}
+$('#featBtn').onclick=()=>{modal(`<h2>✨ Vektörel tabanlı programdaki yapay zekâ özellikleri</h2><p class="lead" style="margin-bottom:16px">Bir özelliğe dokunarak açıklamasını oku.</p>
+ <div class="featGrid">${AI_FEATS.map((f,k)=>`<div class="fcard ${k===0?'open':''}" data-k="${k}"><b><i>${f.i}</i>${f.n}</b><p>${f.d}<br><small style="color:#9a98b8">İngilizce adı: ${f.e}</small></p></div>`).join('')}</div>
+ <div style="text-align:right;margin-top:18px"><button class="btn ok" data-close>Tamam</button></div>`);
+ $$('#modalBox .fcard').forEach(c=>c.onclick=()=>{$$('#modalBox .fcard').forEach(x=>x.classList.remove('open'));c.classList.add('open');sfx.click();
+  const k=+c.dataset.k;if(!s3.featSeen[k]){s3.featSeen[k]=1;addXP(2,c);featLabel();}});};
+
+/* ---- Gerekçe ve tasarımcı geri bildirimi ---- */
+$('#reasonOpen').onclick=()=>{if(s3.pick<0)return;
+ modal(`<h2>💬 Seçimini gerekçelendir</h2><div style="display:grid;grid-template-columns:300px 1fr;gap:26px;align-items:start">
+  <div class="vFb"><svg viewBox="0 0 240 160">${bikeArt(s3.vars,s3.pick,vPal(s3.pick)).g}</svg></div>
+  <div class="reason" style="border:none;padding:0;font-size:18px;gap:8px"><div style="color:var(--ink2);font-weight:600">Seçimin: <b>${VNAMES[s3.pick]}</b>. Neden?</div>
+   <label><input type="checkbox" value="okunak"> Küçük boyutta okunaklı</label><label><input type="checkbox" value="temsil"> Kulübü iyi temsil ediyor</label>
+   <label><input type="checkbox" value="renk"> Renkler uyumlu ve dikkat çekici</label><label><input type="checkbox" value="sade"> Sade, gereksiz ayrıntı yok</label>
+   <textarea id="reasonTxt" style="height:80px" placeholder="Kendi cümlenle yaz (kaydedilmez)…"></textarea></div></div>
+  <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:18px"><button class="btn ghost" data-close>Vazgeç</button><button class="btn ok" id="reasonBtn">Gerekçemi Gönder</button></div>`);
+ $('#reasonBtn').onclick=submitReason;};
+function submitReason(){const ch=$$('#modalBox input:checked').map(i=>i.value);const txt=$('#reasonTxt').value.trim();
+ if(!ch.length&&txt.length<8){toast('Gerekçeni en az bir seçenek işaretleyerek ya da birkaç kelime yazarak belirt.','info');return;}
+ const o=s3.vars,fb=[];
+ if(o.detay==='yuksek'&&ch.includes('okunak'))fb.push('Dikkat: “Yüksek ayrıntı” seçtin; küçük boyutta ince çizgiler kaybolabilir. Okunaklılığı test etmek için tasarımı küçültüp bak.');
+ if(o.tur!=='simge')fb.push(`Brif bir <b>simge</b> istiyordu; “${TUR_N[o.tur]}” türü bu iş için ideal değil.`);
+ if(ch.includes('sade')&&o.detay==='az')fb.push('Sadelik ve az ayrıntı seçimlerin tutarlı. 👍');
+ if(s3.pick===0)fb.push('İnce çizgili simge zarif görünür ama rozet ve profil görseli gibi küçük boyutlarda çizgiler kaybolabilir.');
+ if(s3.pick===1)fb.push('Dengeli çizgi kalınlığı ve iki vurgu rengi, tişört baskısında ve rozette okunaklı bir sonuç verir.');
+ if(s3.pick===2)fb.push('Kalın çizgiler küçük boyutta en okunaklı seçenektir; profil görseli ve çıkartma için güçlüdür.');
+ if(ch.length+(txt?1:0)>=2)fb.push('Seçimini birden fazla ölçüte dayandırman tasarımcı bakışını gösteriyor!');
+ modal(`<h2>💬 Tasarımcı Geri Bildirimi</h2><div style="display:grid;grid-template-columns:300px 1fr;gap:26px;align-items:center">
+  <div class="vFb"><svg viewBox="0 0 240 160">${bikeArt(o,s3.pick,vPal(s3.pick)).g}</svg></div>
+  <div class="lead" style="font-size:21px">${fb.map(f=>`<p style="margin-bottom:10px">• ${f}</p>`).join('')}
+  <p style="margin-top:8px;font-size:17px;color:#6b6d95">Not: Yapay zekâ ile üretilen tasarımı son ürün yapmadan önce <b>düzenlemek, sadeleştirmek ve özgünleştirmek</b> tasarımcının sorumluluğudur.</p></div></div>
+  <div style="text-align:right;margin-top:18px"><button class="btn ok" data-close>Tamam</button></div>`);
+ if(!s3.done){s3.done=true;addXP(15,$('#reasonOpen'));complete(3);confetti();sfx.win();s3next.classList.add('pulse');
+  say('Süper! Bir istem yazdın, önizlemeleri karşılaştırdın ve seçimini gerekçelendirdin. Bu, profesyonel tasarım sürecinin ta kendisi!','s3_done');}}
+const s3next=navButtons('s3',3);
+ENTER[3]=()=>{renderCanvas();say(s3.done?'Vektörel tabanlı program görevini tamamladın. İstersen farklı istemlerle yeni önizlemeler dene!':'Vektörel tabanlı programda <b>Metinden Vektör Grafiğe</b> ile okulumuzun bisiklet kulübü için simge tasarlayacağız. Sağdaki <b>Vektör Oluştur</b> panelinde istemini yaz, içerik türünü ve ayrıntıyı seç, sonra <b>Oluştur</b>’a bas. Diğer özellikler için üstteki <b>YZ özellikleri</b> düğmesine bak.',s3.done?'s3_revisit':'s3_welcome');};
+</script>
+
+<script>
+/* =========================================================
+   SAHNE 4 – TASARIM GÖREVLERİ OYUNU (sürükle-bırak)
+   ========================================================= */
+/* ---- 2.5D grafik tasarım atölyesi görselleri (özgün çizim) ---- */
+function cube(x,y,s,top,left,right){return `<polygon points="${x},${y} ${x+s},${y-s/2} ${x+2*s},${y} ${x+s},${y+s/2}" fill="${top}"/>
+ <polygon points="${x},${y} ${x+s},${y+s/2} ${x+s},${y+1.5*s} ${x},${y+s}" fill="${left}"/><polygon points="${x+s},${y+s/2} ${x+2*s},${y} ${x+2*s},${y+s} ${x+s},${y+1.5*s}" fill="${right}"/>`;}
+/* Sade oda: düz duvar ve zemin; masalardaki bilgisayarlarla karışacak ayrıntı yok */
+function studioSVG(){const W=1444,H=870,BY=430;
+ return `<svg class="studioBg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+ <defs><clipPath id="g4room"><rect width="${W}" height="${H}" rx="34"/></clipPath></defs>
+ <g clip-path="url(#g4room)">
+  <rect width="${W}" height="${H}" fill="#E3EAE8"/>
+  <rect y="${BY}" width="${W}" height="${H-BY}" fill="#D3DCD9"/>
+  <rect y="${BY-6}" width="${W}" height="6" fill="#C6D0CD"/>
+ </g></svg>`;}
+function stationPxSVG(){let loupe='';const rows=[['#6cc0ff','#8fd3ff'],['#8fd3ff','#6cc0ff'],['#8fd3ff','#ffffff'],['#6d7fd0','#ffffff'],['#6d7fd0','#5a6cc0'],['#5a6cc0','#2f8fe0'],['#2f8fe0','#4aa3e8'],['#4cb85a','#3f9a3a']];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)loupe+=`<rect x="${138+c*10}" y="${52+r*10}" width="9.2" height="9.2" fill="${rows[r][(c+r)%2]}"/>`;
+ let mini='';for(let r=0;r<5;r++)for(let c=0;c<7;c++)mini+=`<rect x="${7+c*10}" y="${7+r*9.6}" width="9.4" height="9" fill="${r<2?['#5fb4ff','#8fd3ff'][(c+r)%2]:r<3?'#6d7fd0':r<4?'#2f8fe0':'#4cb85a'}"/>`;
+ return `<svg viewBox="0 0 262 300" preserveAspectRatio="xMidYMid meet">
+ <defs><linearGradient id="g4pxSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb3ff"/><stop offset="1" stop-color="#ffe2a8"/></linearGradient>
+  <linearGradient id="g4pxBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3e66"/><stop offset="1" stop-color="#1c1d3a"/></linearGradient>
+  <radialGradient id="g4lens" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#bfe6ff"/><stop offset=".45" stop-color="#2a4f8f"/><stop offset="1" stop-color="#0b1530"/></radialGradient>
+  <clipPath id="g4pxScr"><rect x="30" y="22" width="192" height="118" rx="6"/></clipPath><clipPath id="g4pxLp"><circle cx="178" cy="92" r="40"/></clipPath></defs>
+ <path d="M232 10 L244 4 L244 150 L232 158Z" fill="#101130"/><rect x="18" y="10" width="216" height="148" rx="14" fill="url(#g4pxBody)"/>
+ <g clip-path="url(#g4pxScr)"><rect x="30" y="22" width="192" height="118" fill="url(#g4pxSky)"/><circle cx="74" cy="50" r="13" fill="#fff4b8"/>
+  <path d="M30 108 L72 66 L100 90 L136 54 L180 100 L222 72 V140 H30Z" fill="#6d7fd0"/><path d="M136 54 L148 68 L140 66 L136 72 L130 66 L124 68Z" fill="#fff"/>
+  <rect x="30" y="112" width="192" height="28" fill="#2f8fe0"/><path d="M30 130 Q126 120 222 132 V140 H30Z" fill="#4cb85a"/>
+  <g clip-path="url(#g4pxLp)">${loupe}</g></g>
+ <circle cx="178" cy="92" r="40" fill="none" stroke="#fff" stroke-width="7"/><circle cx="178" cy="92" r="44" fill="none" stroke="#1c1d3a" stroke-width="2"/>
+ <path d="M150 74 A34 34 0 0 1 170 58" stroke="#fff" stroke-width="5" fill="none" opacity=".7" stroke-linecap="round"/>
+ <path d="M208 122 L236 150" stroke="#ffd43b" stroke-width="13" stroke-linecap="round"/><path d="M228 142 L238 152" stroke="#c99a00" stroke-width="13" stroke-linecap="round"/>
+ <rect x="34" y="26" width="58" height="18" rx="6" fill="rgba(0,0,0,.55)"/><text x="63" y="39" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" font-family="Segoe UI,sans-serif">1600%</text>
+ ${cube(214,-6,12,'#bfe6ff','#5fb4ff','#2f6fd0')}${cube(240,20,9,'#fff3a6','#ffd43b','#d9a800')}${cube(226,38,7,'#c8f7c0','#4cb85a','#2f7a2f')}
+ <rect x="112" y="158" width="28" height="30" fill="#2a2c50"/><ellipse cx="126" cy="192" rx="52" ry="10" fill="#1c1d3a"/><ellipse cx="126" cy="189" rx="44" ry="6" fill="#3b3e66"/>
+ <g transform="translate(8 206)"><path d="M6 14 L96 14 L106 5 L16 5Z" fill="#6a6d9e"/><path d="M96 14 L106 5 L106 58 L96 67Z" fill="#14152e"/>
+  <rect x="0" y="14" width="96" height="53" rx="10" fill="#2a2c50"/><rect x="10" y="3" width="30" height="13" rx="4" fill="#3b3e66"/><rect x="0" y="26" width="96" height="9" fill="#ff5fa2"/>
+  <circle cx="56" cy="42" r="23" fill="#14152e"/><circle cx="56" cy="42" r="17" fill="url(#g4lens)"/><circle cx="50" cy="36" r="5" fill="#fff" opacity=".75"/><rect x="76" y="19" width="13" height="7" rx="2" fill="#ffd43b"/></g>
+ <g transform="translate(132 214) rotate(-8)"><rect x="3" y="4" width="84" height="74" rx="6" fill="rgba(0,0,40,.25)"/><rect width="84" height="74" rx="6" fill="#fff"/><rect x="7" y="7" width="70" height="48" fill="url(#g4pxSky)"/>
+  <path d="M7 44 L28 26 L42 38 L58 22 L77 40 V55 H7Z" fill="#6d7fd0"/></g>
+ <g transform="translate(170 226) rotate(9)"><rect x="3" y="4" width="84" height="74" rx="6" fill="rgba(0,0,40,.25)"/><rect width="84" height="74" rx="6" fill="#fff"/>${mini}
+  <text x="42" y="68" text-anchor="middle" font-size="9" font-weight="800" fill="#4a4c74" font-family="Segoe UI,sans-serif">piksel dokusu</text></g>
+ </svg>`;}
+function stationVkSVG(){return `<svg viewBox="0 0 262 300" preserveAspectRatio="xMidYMid meet">
+ <defs><linearGradient id="g4vkBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3e66"/><stop offset="1" stop-color="#1c1d3a"/></linearGradient>
+  <linearGradient id="g4pen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#ffd0a0"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient>
+  <linearGradient id="g4tab" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b3e66"/><stop offset="1" stop-color="#1c1d3a"/></linearGradient>
+  <pattern id="g4grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#e8e6fb" stroke-width="1"/></pattern>
+  <clipPath id="g4vkScr"><rect x="30" y="22" width="192" height="118" rx="6"/></clipPath></defs>
+ <path d="M232 10 L244 4 L244 150 L232 158Z" fill="#101130"/><rect x="18" y="10" width="216" height="148" rx="14" fill="url(#g4vkBody)"/>
+ <g clip-path="url(#g4vkScr)"><rect x="30" y="22" width="192" height="118" fill="#fff"/><rect x="30" y="22" width="192" height="118" fill="url(#g4grid)"/>
+  <path d="M44 124 C62 40 118 40 128 86 S196 140 208 44" fill="none" stroke="#1c1d3a" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M44 124 L62 50" stroke="#ff8a1f" stroke-width="2"/><circle cx="62" cy="50" r="4.5" fill="#ff8a1f"/>
+  <path d="M116 44 L140 128" stroke="#ff8a1f" stroke-width="2"/><circle cx="116" cy="44" r="4.5" fill="#ff8a1f"/><circle cx="140" cy="128" r="4.5" fill="#ff8a1f"/>
+  <g fill="#fff" stroke="#2f8fff" stroke-width="2.5"><rect x="39" y="119" width="10" height="10"/><rect x="203" y="39" width="10" height="10"/></g><rect x="122" y="80" width="12" height="12" fill="#2f8fff"/>
+  <rect x="136" y="64" width="84" height="18" rx="6" fill="#2f8fff"/><text x="178" y="77" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff" font-family="Segoe UI,sans-serif">bağlantı noktası</text>
+  <rect x="68" y="30" width="50" height="16" rx="6" fill="#ff8a1f"/><text x="93" y="42" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff" font-family="Segoe UI,sans-serif">tutamaç</text>
+  <rect x="160" y="112" width="56" height="20" rx="6" fill="rgba(0,0,0,.55)"/><text x="188" y="126" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff" font-family="Segoe UI,sans-serif">∞ net</text></g>
+ <g transform="translate(226 -4)"><rect x="-4" y="-4" width="34" height="34" fill="none" stroke="#2f8fff" stroke-width="2" stroke-dasharray="4 3"/><circle cx="13" cy="13" r="13" fill="#ffd43b"/>
+  <g fill="#fff" stroke="#2f8fff" stroke-width="2"><rect x="-8" y="-8" width="8" height="8"/><rect x="26" y="-8" width="8" height="8"/><rect x="-8" y="26" width="8" height="8"/><rect x="26" y="26" width="8" height="8"/></g></g>
+ <rect x="112" y="158" width="28" height="30" fill="#2a2c50"/><ellipse cx="126" cy="192" rx="52" ry="10" fill="#1c1d3a"/><ellipse cx="126" cy="189" rx="44" ry="6" fill="#3b3e66"/>
+ <polygon points="8,226 214,206 256,262 44,290" fill="url(#g4tab)"/><polygon points="44,290 256,262 256,271 44,299" fill="#101130"/><polygon points="8,226 44,290 44,299 8,235" fill="#14152e"/>
+ <polygon points="58,230 200,216 232,256 86,276" fill="#4a4d7e" stroke="#9a86ff" stroke-width="1.5" stroke-opacity=".6"/>
+ <g fill="#7b5cff"><polygon points="20,232 32,231 37,240 25,241"/><polygon points="27,245 39,244 44,253 32,254"/><polygon points="34,258 46,257 51,266 39,267"/></g><circle cx="236" cy="262" r="3" fill="#1fbf6a"/>
+ <path d="M84 266 C104 236 128 238 150 250" fill="none" stroke="#15c3b0" stroke-width="3.5" stroke-linecap="round"/>
+ <g fill="#fff" stroke="#15c3b0" stroke-width="2"><rect x="80" y="262" width="8" height="8"/><rect x="113" y="238" width="8" height="8"/></g>
+ <g transform="translate(150 250) rotate(-42)"><path d="M0 0 L14 -5 L14 5Z" fill="#1c1d3a"/><rect x="14" y="-7" width="112" height="14" rx="7" fill="url(#g4pen)"/>
+  <rect x="22" y="-7.5" width="26" height="15" rx="4" fill="#1c1d3a"/><rect x="56" y="-9" width="12" height="4" rx="2" fill="#7b5cff"/><rect x="118" y="-7" width="8" height="14" rx="3" fill="#7b5cff"/></g>
+ </svg>`;}
+const MARK_PX=`<svg viewBox="0 0 30 30" width="34" height="34">${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${1+c*10}" y="${1+r*10}" width="8.6" height="8.6" rx="1.5" fill="${['#fff','#bfe6ff','#ffd43b','#ff8fc0'][(r*3+c)%4]}"/>`).join('')).join('')}</svg>`;
+const MARK_VK=`<svg viewBox="0 0 30 30" width="36" height="36"><path d="M4 24 C8 6 22 6 26 22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M15 4 L15 13" stroke="#ffe08a" stroke-width="2"/><circle cx="15" cy="4" r="2.5" fill="#ffe08a"/>
+ <rect x="1.5" y="21.5" width="5.5" height="5.5" fill="#fff" stroke="#1c1d3a" stroke-width="1.2"/><rect x="23.5" y="19.5" width="5.5" height="5.5" fill="#fff" stroke="#1c1d3a" stroke-width="1.2"/><rect x="12.3" y="10.5" width="5.5" height="5.5" fill="#1c1d3a"/></svg>`;
+$('#studioBg').outerHTML=studioSVG();$('#stationPx').innerHTML=stationPxSVG();$('#stationVk').innerHTML=stationVkSVG();$('#markPx').innerHTML=MARK_PX;$('#markVk').innerHTML=MARK_VK;
+const CARDS=[
+ {t:'Fotoğraftan istenmeyen nesneyi kaldırma',e:'🧹',z:'ps',w:'Fotoğraflar piksellerden oluşur; nesne silmek için piksel tabanlı programın <b>Kaldırma Aracı</b> kullanılır.'},
+ {t:'Kulüp için vektörel logo oluşturma',e:'🛡️',z:'ai',w:'Logo her boyutta net kalmalıdır. Vektörel çizim ve <b>Metinden Vektör Grafiğe</b> vektörel tabanlı programdadır.'},
+ {t:'Fotoğrafın arka planını değiştirme',e:'🖼️',z:'ps',w:'<b>Arka Plan Oluştur</b>, fotoğraf (piksel) üzerinde çalışan bir piksel tabanlı program özelliğidir.'},
+ {t:'Vektörel piktogram tasarlama',e:'🚻',z:'ai',w:'Piktogramlar sade ve ölçeklenebilir olmalıdır; bu yüzden vektörel tabanlı programda vektör olarak çizilir.'},
+ {t:'Fotoğrafı yapay zekâ ile genişletme',e:'↔️',z:'ps',w:'<b>Üretken Genişletme</b>, fotoğrafın tuvalini büyütüp yeni pikseller üretir → piksel tabanlı program.'},
+ {t:'Portre fotoğrafındaki lekeyi temizleme',e:'🩹',z:'ps',w:'Fotoğraf rötuşu piksel tabanlı programın işidir; küçük kusurlar Kaldırma Aracı ile temizlenir.'},
+ {t:'Simge setini yeniden renklendirme',e:'🎨',z:'ai',w:'<b>Üretken Yeniden Renklendirme</b>, vektör çizimlerin renklerini istemle değiştiren bir vektörel tabanlı program özelliğidir.'},
+ {t:'Tekrarlayan vektör desen üretme',e:'▦',z:'ai',w:'<b>Metinden Desene</b> ile düzenlenebilir vektör desenler vektörel tabanlı programda oluşturulur.'}];
+const s4={left:0,first:0,streak:0,tries:{},picked:null,done:false,awarded:{}};/* awarded: XP'si verilmiş görevler; sıfırlamada korunur */
+function resetGame(){
+ $$('.tcard.dragging').forEach(x=>x.remove());$$('.zone').forEach(z=>z.classList.remove('hover','shake'));$$('.zone .mini').forEach(m=>m.remove());
+ s4.left=CARDS.length;s4.first=0;s4.streak=0;s4.tries={};s4.picked=null;s4.done=false;
+ if(S.done[4]){delete S.done[4];updSteps();}s4next.classList.remove('pulse');
+ const d=$('#deck');d.innerHTML='';
+ [...CARDS.keys()].sort(()=>Math.random()-.5).forEach(i=>{const c=document.createElement('div');c.className='tcard';c.dataset.i=i;c.innerHTML=`<span class="em">${CARDS[i].e}</span><span>${CARDS[i].t}</span>`;d.appendChild(c);dragify(c);});updGS();}
+function updGS(){$('#gsLeft').textContent='Kalan kart: '+s4.left;$('#gsFirst').textContent='İlk denemede doğru: '+s4.first;$('#gsStreak').textContent='🔥 Seri: '+s4.streak;}
+function zoneAt(p){for(const z of $$('.zone')){const r=z.getBoundingClientRect(),s=stage.getBoundingClientRect();const x=(r.left-s.left)/scale,y=(r.top-s.top)/scale;
+ if(p.x>=x&&p.x<=x+r.width/scale&&p.y>=y-40&&p.y<=y+r.height/scale)return z;}return null;}
+function dragify(c){c.onpointerdown=e=>{e.preventDefault();const start=toStage(e);const r=c.getBoundingClientRect(),s=stage.getBoundingClientRect();
+ const ox=start.x-(r.left-s.left)/scale,oy=start.y-(r.top-s.top)/scale;let cl=null,moved=false;
+ const mv=ev=>{const p=toStage(ev);if(!moved&&Math.hypot(p.x-start.x,p.y-start.y)>8){moved=true;cl=c.cloneNode(true);cl.classList.add('dragging');cl.style.position='absolute';cl.style.margin=0;stage.appendChild(cl);c.classList.add('ghost');}
+  if(cl){cl.style.left=(p.x-ox)+'px';cl.style.top=(p.y-oy)+'px';cl.style.transform='rotate(-4deg) scale(1.06)';const z=zoneAt(p);$$('.zone').forEach(q=>q.classList.toggle('hover',q===z));}};
+ const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);$$('.zone').forEach(q=>q.classList.remove('hover'));
+  if(!moved){pickCard(c);return;}const z=zoneAt(toStage(ev));
+  if(z)drop(c,z.dataset.z,cl);else{c.classList.remove('ghost');cl.remove();}};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);};}
+function pickCard(c){$$('.tcard').forEach(x=>x.classList.remove('picked'));if(s4.picked===c){s4.picked=null;return;}s4.picked=c;c.classList.add('picked');sfx.click();
+ toast('Kart seçildi. Şimdi doğru masaya dokun.','info',1800);}
+$$('.zone').forEach(z=>z.onclick=()=>{if(s4.picked){const c=s4.picked;s4.picked=null;c.classList.remove('picked');drop(c,z.dataset.z,null);}});
+function drop(c,zk,cl){const i=+c.dataset.i,card=CARDS[i];const zone=zk==='ps'?$('#zonePs'):$('#zoneAi');
+ if(card.z===zk){if(!s4.tries[i])s4.first++;s4.streak++;s4.left--;const pts=s4.tries[i]?5:10+(s4.streak>=3?5:0);
+  const fresh=!s4.awarded[i];s4.awarded[i]=true;
+  c.remove();cl&&cl.remove();(zone.querySelector('.tray')||zone).insertAdjacentHTML('beforeend',`<div class="mini">${card.e} ${card.t}</div>`);if(fresh)addXP(pts,zone);sfx.good();
+  toast(`✔ Doğru! ${card.w}${fresh&&s4.streak>=3?' <b>🔥 Seri bonusu +5!</b>':''}${fresh?'':' <small>(Bu görevin puanı daha önce alındı.)</small>'}`,'good',3000);updGS();
+  if(s4.left===0)gameOver();}
+ else{s4.tries[i]=(s4.tries[i]||0)+1;s4.streak=0;sfx.bad();updGS();
+  toast(`✗ Bu görev <b>${zk==='ps'?'piksel tabanlı program':'vektörel tabanlı program'}</b> için uygun değil. ${card.w} Tekrar dene!`,'bad',4200);
+  zone.classList.remove('shake');void zone.offsetWidth;zone.classList.add('shake');
+  if(cl){const r=c.getBoundingClientRect(),s=stage.getBoundingClientRect();cl.style.transition='left .4s,top .4s,transform .4s';cl.style.left=(r.left-s.left)/scale+'px';cl.style.top=(r.top-s.top)/scale+'px';cl.style.transform='none';
+   setTimeout(()=>{cl.remove();c.classList.remove('ghost');c.classList.add('shake');},420);}else{c.classList.add('shake');setTimeout(()=>c.classList.remove('shake'),500);}}}
+function gameOver(){s4.done=true;confetti();sfx.win();complete(4);s4next.classList.add('pulse');
+ say(`Oyun bitti! Bütün görev kartlarını doğru masalara yerleştirdin; ilk denemede kaç doğru yaptığını yukarıdaki kartta görebilirsin. Kural basit: <b>fotoğraf → piksel tabanlı program</b>, <b>logo-simge-desen → vektörel tabanlı program</b>.`,'s4_over');
+ $('#deck').innerHTML=`<div class="card" style="padding:24px 34px;font-size:22px;font-weight:800;display:flex;gap:20px;align-items:center">🎉 Tüm görevler eşleşti! İlk denemede doğru: ${s4.first}/${CARDS.length}
+  <button class="btn ghost" id="replay">🔄 Yeniden Oyna</button></div>`;$('#replay').onclick=()=>{resetGame();say(S4_INTRO,'s4_intro');};}
+const s4next=navButtons('s4',4);
+const S4_INTRO='Tasarım ajansımıza siparişler geldi! Her <b>görev kartını</b> doğru programın masasına sürükle. Sürükleyemezsen önce karta, sonra masaya dokun.';
+let s4init=false;
+/* Oyuna başka bir bölümden her girişte oyun sıfırlanır */
+ENTER[4]=prev=>{if(!s4init||prev!==4){s4init=true;resetGame();}say(S4_INTRO,'s4_intro');};
+
+/* =========================================================
+   SAHNE 5 – BİLGİNİ ÖLÇ
+   ========================================================= */
+const mini=(a,b)=>`<svg viewBox="0 0 220 120"><rect width="220" height="120" fill="#f3f1ff"/><g transform="translate(6 20)">${a}</g><text x="110" y="66" text-anchor="middle" font-size="22" font-weight="900" fill="#7b5cff">→</text><g transform="translate(124 20)">${b}</g></svg>`;
+const land=(extra,w=90)=>`<rect width="${w}" height="80" fill="#9fd3ff"/><path d="M0 50 L${w*.3} 25 L${w*.6} 45 L${w} 20 V80 H0Z" fill="#5b8d6a"/><rect y="62" width="${w}" height="18" fill="#6cc04a"/>${extra||''}`;
+const QUIZ=[
+ {type:'mc',tl:'Çoktan seçmeli',q:'Piksel tabanlı programda bir fotoğrafın <u>seçili alanına</u> metin istemiyle yeni bir nesne eklemek için hangi özellik kullanılır?',
+  o:['Üretken Dolgu (Generative Fill)','Üretken Genişletme (Generative Expand)','Metinden Desene (Text to Pattern)','Fırça aracı'],a:0,ex:'Üretken Dolgu, seçili alana istemine uygun içerik ekler, değiştirir ya da kaldırır.'},
+ {type:'tf',tl:'Doğru / Yanlış',q:'Vektörel tabanlı programda oluşturulan vektörel bir simge büyütüldüğünde pikselleşir ve bulanıklaşır.',a:1,ex:'Yanlış! Vektörler matematiksel yollarla tanımlanır; sonsuz büyütülse de netliğini korur. Pikselleşme raster (piksel) görüntülerde olur.'},
+ {type:'match',tl:'Görsel eşleştirme',q:'Her öncesi → sonrası görselini, kullanılan piksel tabanlı program yapay zekâ özelliğiyle eşleştir.',
+  items:[mini(land('<path d="M40 78 L48 56 L56 78Z" fill="#ff7a1a"/>'),land()),mini(`<g transform="translate(18 0)">${land('',54)}</g>`,land()),mini('<rect width="90" height="80" fill="#9a9aa2"/><circle cx="45" cy="34" r="14" fill="#d9a074"/><path d="M22 80 Q45 46 68 80Z" fill="#2f8fff"/>','<rect width="90" height="80" fill="#ffc56b"/><rect y="40" width="90" height="20" fill="#3d7fc4"/><circle cx="45" cy="34" r="14" fill="#d9a074"/><path d="M22 80 Q45 46 68 80Z" fill="#2f8fff"/>')],
+  labels:['Kaldırma Aracı','Üretken Genişletme','Arka Plan Oluştur'],a:[0,1,2],ex:'Koni silindi → Kaldırma Aracı; tuval yanlara büyüdü → Üretken Genişletme; konu aynı, arka plan değişti → Arka Plan Oluştur.'},
+ {type:'fill',tl:'İstem tamamlama',q:'Bisiklet kulübü simgesi için istemi tamamla. Boşluklara en uygun kelimeleri yerleştir.',
+  parts:['Mavi ve turuncu renklerde, ',' geometrik şekillerden oluşan, minimalist, ',' vektörel bisiklet simgesi oluştur.'],o:['fotogerçekçi','sade','karmaşık','düz renkli','bulanık'],a:['sade','düz renkli'],ex:'Simgeler küçük boyutta da okunmalı: “sade” ve “düz renkli” ifadeleri bunu sağlar. Fotogerçekçi, karmaşık veya bulanık ifadeler simge için uygun değildir.'},
+ {type:'mc',tl:'Çoktan seçmeli',q:'Yapay zekâ ile ürettiğin bir görseli okul afiş yarışmasına göndereceksin. Hangisi <u>doğru</u> davranıştır?',
+  o:['Yapay zekâ kullandığımı belirtir, yarışma kurallarını kontrol ederim.','Tamamen kendi elimle çizdiğimi söylerim.','İnternette bulduğum bir fotoğrafı izinsiz kullanırım.','Hiç incelemeden, ilk sonucu teslim ederim.'],a:0,ex:'Şeffaflık ve dürüstlük esastır. Bazı tasarım araçları, üretken yapay zekâ çıktılarına “İçerik Kimlik Bilgileri” (Content Credentials) ekleyerek bu şeffaflığı destekler.'}];
+const s5={i:0,ans:[],sel:null,pairs:{},fills:[],tries:0};/* tries: bu soruda kullanılan yanlış hak sayısı (0/1) */
+function correctText(q){return q.type==='mc'?q.o[q.a]:q.type==='tf'?(q.a?'Yanlış':'Doğru'):q.type==='match'?q.a.map((l,k)=>`${k+1}. görsel → ${q.labels[l]}`).join(', '):q.a.join(' / ');}
+function retryQ(){s5.tries=1;const f=$('#qFeed');f.className='qFeed show retry';f.innerHTML='<b>Tekrar dene. 1 hakkın kaldı.</b>';$('#qTries').textContent='Kalan hak: 1';sfx.bad();}
+function renderQ(){const q=QUIZ[s5.i],box=$('#quiz');s5.sel=null;s5.pairs={};s5.fills=[null,null];s5.tries=0;
+ let body='';
+ if(q.type==='mc')body=`<div class="ans">${q.o.map((t,k)=>`<button data-k="${k}"><span class="k">${'ABCD'[k]}</span>${t}</button>`).join('')}</div>`;
+ if(q.type==='tf')body=`<div class="ans"><button data-k="0" style="justify-content:center;font-size:30px">✔ Doğru</button><button data-k="1" style="justify-content:center;font-size:30px">✘ Yanlış</button></div>`;
+ if(q.type==='match')body=`<div class="match">${q.items.map((s,k)=>`<div class="mItem" data-k="${k}">${s}<div class="slot">Etiket seç</div></div>`).join('')}</div><div class="mLabels">${q.labels.map((l,k)=>`<button class="chip" data-l="${k}">${l}</button>`).join('')}</div><p style="text-align:center;margin-top:10px;color:#6b6d95;font-weight:700">Önce bir görsele, sonra bir etikete dokun.</p>`;
+ if(q.type==='fill')body=`<div class="fillSent">${q.parts[0]}<span class="blank" data-b="0">?</span>${q.parts[1]}<span class="blank" data-b="1">?</span>${q.parts[2]}</div><div class="mLabels">${q.o.map(w=>`<button class="chip" data-w="${w}">${w}</button>`).join('')}</div>`;
+ box.innerHTML=`<div class="qHead"><span class="qn">Soru ${s5.i+1} / 5</span><span class="qt">${q.tl}</span><span class="qt" id="qTries">Kalan hak: 2</span><div class="qDots">${QUIZ.map((_,k)=>`<i class="${k<s5.ans.length?(s5.ans[k].ok?'ok':'no'):k===s5.i?'cur':''}"></i>`).join('')}</div></div>
+  <div class="qText">${q.q}</div>${body}<div class="qFeed" id="qFeed"></div><div class="qActions">${['match','fill'].includes(q.type)?'<button class="btn" id="qCheck" disabled>Kontrol Et</button>':''}<button class="btn ok" id="qNext" style="display:none">${s5.i<4?'Sonraki Soru ▶':'Sonucu Gör 🏆'}</button></div>`;
+ if(q.type==='mc'||q.type==='tf')$$('#quiz .ans button').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,ok=k===q.a;if(!ok&&s5.tries===0){b.blur();retryQ();return;}$('#quiz .ans').classList.add('locked');b.classList.add(ok?'right':'wrong');
+  if(!ok)$(`#quiz .ans button[data-k="${q.a}"]`).classList.add('right');answer(ok,q.type==='tf'?(k?'Yanlış':'Doğru'):q.o[k]);});
+ if(q.type==='match'){$$('#quiz .mItem').forEach(m=>m.onclick=()=>{$$('#quiz .mItem').forEach(x=>x.classList.remove('sel'));m.classList.add('sel');s5.sel=+m.dataset.k;sfx.click();});
+  $$('#quiz .mLabels .chip').forEach(c=>c.onclick=()=>{if(s5.sel===null){toast('Önce bir görsel seç.','info',1500);return;}const l=+c.dataset.l;
+   for(const k in s5.pairs)if(s5.pairs[k]===l)delete s5.pairs[k];s5.pairs[s5.sel]=l;sfx.click();
+   $$('#quiz .mItem').forEach(m=>{const v=s5.pairs[m.dataset.k];$('.slot',m).textContent=v===undefined?'Etiket seç':q.labels[v];});
+   $$('#quiz .mLabels .chip').forEach(x=>x.classList.toggle('used',Object.values(s5.pairs).includes(+x.dataset.l)));$('#qCheck').disabled=Object.keys(s5.pairs).length<3;});
+  $('#qCheck').onclick=()=>{const ok=$$('#quiz .mItem').every(m=>s5.pairs[+m.dataset.k]===q.a[+m.dataset.k]);if(!ok&&s5.tries===0){retryQ();return;}
+   $$('#quiz .mItem').forEach(m=>{const k=+m.dataset.k,good=s5.pairs[k]===q.a[k];m.classList.add(good?'right':'wrong');m.onclick=null;$('.slot',m).classList.remove('pending');if(!good)$('.slot',m).innerHTML=`<s>${q.labels[s5.pairs[k]]}</s> → <b>${q.labels[q.a[k]]}</b>`;});
+   $$('#quiz .mLabels .chip').forEach(c=>c.onclick=null);$('#qCheck').style.display='none';answer(ok,Object.keys(s5.pairs).map(k=>q.labels[s5.pairs[k]]).join(', '));};}
+ if(q.type==='fill'){const upd=()=>{$$('#quiz .blank').forEach(b=>{const v=s5.fills[+b.dataset.b];b.textContent=v||'?';});$$('#quiz .mLabels .chip').forEach(c=>c.classList.toggle('used',s5.fills.includes(c.dataset.w)));$('#qCheck').disabled=s5.fills.includes(null);};
+  $$('#quiz .mLabels .chip').forEach(c=>c.onclick=()=>{if(s5.fills.includes(c.dataset.w))return;const e=s5.fills.indexOf(null);if(e<0)return;s5.fills[e]=c.dataset.w;sfx.click();upd();});
+  $$('#quiz .blank').forEach(b=>b.onclick=()=>{s5.fills[+b.dataset.b]=null;upd();});
+  $('#qCheck').onclick=()=>{const ok=s5.fills.every((w,k)=>w===q.a[k]);if(!ok&&s5.tries===0){retryQ();return;}
+   $$('#quiz .blank').forEach(b=>{const k=+b.dataset.b,good=s5.fills[k]===q.a[k];b.classList.add(good?'right':'wrong');b.onclick=null;if(!good)b.innerHTML=`<s>${s5.fills[k]}</s> ${q.a[k]}`;});
+   $$('#quiz .mLabels .chip').forEach(c=>c.onclick=null);$('#qCheck').style.display='none';answer(ok,s5.fills.join(' / '));};}}
+function answer(ok,given){if(s5.ans[s5.i])return;const tries=s5.tries+1;s5.ans[s5.i]={ok,given,tries};const q=QUIZ[s5.i];const f=$('#qFeed');f.className='qFeed show '+(ok?'good':'bad');
+ $('#qTries').textContent=ok?(tries===2?'2. hakta doğru':'1. hakta doğru'):'Hak kalmadı';
+ f.innerHTML=(ok?'✅ <b>Doğru! +20 puan.</b> ':`❌ <b>İki hakkın da bitti.</b> Doğru cevap: <b>${correctText(q)}</b>. `)+q.ex;ok?sfx.good():sfx.bad();if(ok)addXP(20,f);
+ $$('#quiz .qDots i')[s5.i].className=ok?'ok':'no';SCO.score(s5.ans.filter(a=>a.ok).length*20,s5.ans.length===5);saveProgress(true);const n=$('#qNext');n.style.display='inline-flex';n.onclick=()=>{if(s5.i<4){s5.i++;renderQ();}else{complete(5);go(6);}};}
+ENTER[5]=()=>{if(s5.ans.length>=5){s5.i=0;s5.ans=[];}if(s5.ans.length===0){s5.i=0;renderQ();}
+ say('Son aşama: <b>Bilgini Ölç!</b> 5 soru var, her doğru cevap <b>20 puan</b>. Her soru için <b>iki hakkın</b> var: ilk cevabın yanlışsa bir kez daha deneyebilirsin. Açıklamaları dikkatle oku.','s5_intro');};
+navButtons('s5',5,'Sonuç ▶');
+
+/* =========================================================
+   SONUÇ EKRANI
+   ========================================================= */
+const SELF=['Piksel tabanlı programın yapay zekâ araçlarını doğru amaçla seçebilirim.','Vektörel tabanlı program için net ve etkili bir istem yazabilirim.','Yapay zekâ içeriğini sorumlu ve şeffaf kullanırım.'];
+ENTER[6]=()=>{const n=s5.ans.filter(a=>a.ok).length,score=n*20,answered=s5.ans.length;
+ $('#scoreBig').textContent=score;setTimeout(()=>$('#ringArc').style.strokeDashoffset=326.7*(1-score/100),100);
+ $('#badge').textContent=answered<5?'📝 Test henüz tamamlanmadı':score===100?'🏅 YZ Tasarım Ustası':score>=80?'🥇 Yaratıcı Tasarımcı':score>=SCO.pass?'🥈 Gelişen Tasarımcı':'🌱 Keşif Yolunda';
+ $('#xpSum').innerHTML=`Atölye boyunca toplam <b>${S.xp} XP</b> kazandın.<br>Tamamlanan sahne: ${[1,2,3,4,5].filter(i=>S.done[i]).length} / 5`;
+ $('#rCounts').innerHTML=answered?`✅ Doğru: <b>${n}</b> &nbsp; ❌ Yanlış: <b>${answered-n}</b>${answered<5?` &nbsp; ⏳ Cevapsız: <b>${5-answered}</b>`:''}`:'Henüz testi çözmedin. “Testi Başlat” ile Bilgini Ölç sahnesine geçebilirsin.';
+ $('#rList').innerHTML=QUIZ.map((q,k)=>{const a=s5.ans[k];const t=q.q.replace(/<[^>]+>/g,'');return `<div class="${a?(a.ok?'ok':'no'):''}"><i style="${a?'':'background:#cfc9ee'}">${a?(a.ok?'✓':'✗'):'–'}</i>${k+1}. ${t.length>70?t.slice(0,70)+'…':t}<span>${a?(a.ok?'+20'+(a.tries===2?' <small>(2. hak)</small>':''):'0'):'—'}</span></div>`;}).join('');
+ $('#retryQuiz').textContent=answered?'🔄 Testi Tekrarla':'▶ Testi Başlat';
+ $('#selfBox').innerHTML=SELF.map((t,k)=>`<div class="row">${t}<div class="em">${['😕','🙂','🤩'].map(e=>`<button data-r="${k}">${e}</button>`).join('')}</div></div>`).join('');
+ $$('#selfBox button').forEach(b=>b.onclick=()=>{$$(`#selfBox button[data-r="${b.dataset.r}"]`).forEach(x=>x.classList.toggle('on',x===b));sfx.click();});
+ if(answered===5){if(score>=80){confetti(140);sfx.win();}
+  say(score===100?'Muhteşem! Tam puan aldın. Artık piksel tabanlı ve vektörel tabanlı programların yapay zekâ araçlarını bilinçli kullanan bir tasarımcısın!':score>=SCO.pass?'Tebrikler, testi başarıyla tamamladın! Puanını ekranda görebilirsin. Yanlış yaptığın konulara ilgili sahneye dönerek tekrar bakabilirsin.':'Testi tamamladın. Endişelenme; öğrenmek bir süreçtir. Sahnelere dönüp tekrar dene, sonra testi yeniden çöz!',score===100?'s6_full':score>=SCO.pass?'s6_pass':'s6_low');}
+ else say('Testi tamamladığında puanın burada görünecek.','s6_wait');};
+$('#retryQuiz').onclick=()=>{s5.i=0;s5.ans=[];go(5);};
+$('#backScenes').onclick=()=>go(1);
+$('#restartAll').onclick=()=>location.reload();if(SCO.on)$('#restartAll').style.display='none';
+
+/* ---- Kaldığı yerden devam (SCORM suspend_data) ---- */
+function saveProgress(now){if(!SCO.on)return;
+ SCO.save({v:1,c:S.cur,d:Object.keys(S.done).filter(k=>S.done[k]).map(Number),x:S.xp,q:s5.ans.map(a=>[a.ok?1:0,a.tries])},now);}
+window.saveProgress=saveProgress;
+let RESUME=null;
+(function(){const o=SCO.load();if(!o)return;
+ (o.d||[]).forEach(i=>{if(i>=1&&i<=6)S.done[i]=true;});
+ if(typeof o.x==='number'&&o.x>0){S.xp=o.x;$('#xpVal').textContent=S.xp;}
+ if(Array.isArray(o.q)&&o.q.length>0&&o.q.length<=5){s5.ans=o.q.map(a=>({ok:!!a[0],given:'',tries:a[1]||1}));if(s5.ans.length<5){s5.i=s5.ans.length;renderQ();}}
+ const c=parseInt(o.c,10);RESUME=c>=1&&c<=6?c:(parseInt(SCO.lastLoc,10)||0);
+ if(RESUME>=1&&RESUME<=6){const b=$('#resumeBtn');b.style.display='';b.textContent='Kaldığın Yerden Devam Et ('+SCENES[RESUME].name+')';
+  b.onclick=()=>{startLesson();go(RESUME);};const s=$('#startBtn');s.textContent='Başa Dön';s.className='mi-btn2';}})();
+
+/* ---- Başlat ---- */
+buildSteps();updSteps();go(0);
+</script>
+</body>
+</html>
